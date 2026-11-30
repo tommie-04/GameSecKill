@@ -1,13 +1,13 @@
 <div align="center">
 
-# TokenFlash
+# GameSecKill
 
 [![中文](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-1d624b)](README.md)
 [![English](https://img.shields.io/badge/README-English-2563eb)](README.en.md)
 
-**A flash-sale platform for LLM token packs**
+**A flash-sale platform for game skin coupons**
 
-Browse text, reasoning, and multimodal model packs, reserve one during a campaign, and check your order status.
+Browse skin promotions, claim a limited coupon, and check its issuance status.
 
 [![Build](https://github.com/tommie-04/TokenFlash/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/TokenFlash/actions/workflows/build.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white)
@@ -17,96 +17,64 @@ Browse text, reasoning, and multimodal model packs, reserve one during a campaig
 ![Caffeine](https://img.shields.io/badge/Caffeine-L1_Cache-795548)
 ![MySQL](https://img.shields.io/badge/MySQL-MyBatis--Plus-4479A1?logo=mysql&logoColor=white)
 
-[Architecture](docs/architecture.en.md) · [Quick start](#quick-start) · [Learning and interviews](docs/learning-guide.md) · [React full-stack plan](docs/architecture.en.md#react-full-stack-plan)
+[Architecture](docs/architecture.en.md) · [Quick start](#quick-start) · [Learning and interviews](docs/learning-guide.md) · [JMeter load test plan](docs/architecture.en.md#jmeter-load-test-plan)
 
 </div>
 
-## How it works
+## Development roadmap
 
-- **Browse packs.** The catalog shows the model category, token allowance, price, and sale window. It can read from MySQL directly, from Redis with MySQL fallback, or through Caffeine → Redis → MySQL.
-- **Reserve a pack.** A Redis Lua script verifies the sale window, available inventory, and one-pack-per-user rule, then reserves one unit atomically. The API returns an order ID upon Kafka broker acknowledgment.
-- **Create the order.** The Kafka consumer inserts the order and decrements durable stock in one MySQL transaction. The order primary key and user/pack unique constraint support idempotent processing. A signed-in user can check whether their order has been created.
-
-The demo covers the pack catalog, reservation, and order creation. Payment, real model-credit fulfillment, order expiry, recovery of failed events, and token-pack tools for the assistant are future work.
-
-| Module | Code entry point |
+| Area | GameSecKill plan |
 | --- | --- |
-| Catalog and two-level caching | [TokenPackController](src/main/java/com/tokenflash/tokenpack/controller/TokenPackController.java) → [TokenPackCatalogCache](src/main/java/com/tokenflash/tokenpack/service/cache/TokenPackCatalogCache.java) |
-| Flash sale and order lookup | [TokenPackOrderController](src/main/java/com/tokenflash/seckill/controller/TokenPackOrderController.java) → [TokenPackOrderServiceImpl](src/main/java/com/tokenflash/seckill/service/impl/TokenPackOrderServiceImpl.java) → [seckill.lua](src/main/resources/lua/seckill.lua) |
-| Consumer, retries, and transaction | [OrderEventConsumer](src/main/java/com/tokenflash/infrastructure/mq/OrderEventConsumer.java) · [KafkaConfig](src/main/java/com/tokenflash/infrastructure/mq/KafkaConfig.java) |
-| Login and rate limiting | [MvcConfig](src/main/java/com/tokenflash/config/MvcConfig.java) · [limiter/](src/main/java/com/tokenflash/infrastructure/limiter/) |
-| Course assistant reference | [ai/](src/main/java/com/tokenflash/ai/) contains a LangChain4j and Redis chat history example, disabled by default |
+| Gateway and two-stage rate limiting | Deploy Spring Cloud Gateway separately for `/api` routing. Rate-limit by source and route at the gateway with a token bucket, then by user and campaign in the claim service with a Redis sliding window. |
+| High-traffic coupon claims | Adapt the existing flash-sale flow to skin promotions. Redis Lua checks the campaign window, stock, and one-claim-per-user rule and reserves inventory atomically. Kafka consumers issue the coupon and decrement durable stock in a MySQL transaction. |
+| Two-level caching | Reuse the comparable MySQL, Redis, and Caffeine → Redis → MySQL read paths for popular skins and campaign details. |
+| Customer support agent | Integrate the DeepSeek API through LangChain4j and keep short conversations in Redis. Read-only Function Calling tools cover campaign rules, eligible skins, and the signed-in user's claim status. |
+| JMeter load testing | Exercise catalog reads, coupon claims, and status polling through Nginx. Report QPS, P95/P99, Kafka lag, and the final write rate, then reconcile inventory and duplicate claims. |
 
 ## Architecture and request flow
 
-TokenFlash runs as one Spring Boot application. Start in a business package, then follow its controller, service and mapper. The Kafka listener runs in the same application and opens a separate MySQL transaction for each order.
+This diagram shows the target. The runnable TokenFlash baseline routes Nginx directly to Spring MVC and already implements Redis Lua, Kafka consumption, and MySQL persistence. Spring Cloud Gateway, JMeter test plans, the game-domain migration, and the React frontend are planned.
 
 ```mermaid
-flowchart TD
-    B["Browser"] --> N["Nginx"]
-    N --> UI["frontend/html/tokenflash"]
-    N -->|"/api/"| M["Spring MVC"]
-    M --> U["user · login and session"]
-    U --> R[(Redis)]
-    M --> P["tokenpack · catalog"]
-    P -->|caffeine| C["Caffeine L1"]
-    P -->|redis| RC["Redis catalog cache"]
-    C -->|miss| RC
-    RC -->|miss| D[(MySQL)]
-    P -->|mysql| D
-    M --> S["seckill · reservePack"]
-    S --> G["FlashSaleReservations"]
-    G -->|"seckill.lua"| R
-    S -->|"after admission"| K["OrderEventPublisher → Kafka"]
-    K -->|"broker ACK"| ID["HTTP response · order ID"]
-    K --> L["OrderEventConsumer"]
-    L --> T["persistReservedOrder"]
-    T -->|"insert order + decrement stock"| D
-    M --> Q["seckill · queryOrderStatus"]
-    Q --> D
+flowchart LR
+    B["Browser · React + TypeScript"] --> N["Nginx · SPA and /api"]
+    J["JMeter · HTTP load"] --> N
+    N --> G["Gateway · Routing / token bucket"]
+    G --> S["Spring Boot · MVC / session"]
+    S --> C["Catalog · Caffeine → Redis → MySQL"]
+    S --> L["Claim · Redis sliding window"]
+    L --> R["Redis Lua · One claim / reservation"]
+    R --> K["Kafka · Async issuance"]
+    K --> M["MySQL · Issuance transaction"]
+    S --> Q["Claim status"]
+    Q --> M
 ```
 
 ## Directory map
 
 ```text
-TokenFlash/
-├── pom.xml
+TokenFlash/                    Current repository path for GameSecKill
 ├── frontend/
-│   ├── conf/nginx.conf
-│   └── html/tokenflash/          # Catalog, login and assets
+│   ├── conf/nginx.conf        Current public entry point
+│   ├── html/tokenflash/       Current demo
+│   └── app/                  Planned React + TypeScript app
+├── gateway/                   Planned standalone gateway, routes and token bucket
+├── perf/jmeter/               Planned JMX files, fixtures and report notes
 ├── src/main/java/com/tokenflash/
-│   ├── TokenFlashApplication.java
-│   ├── user/                     # Login, profiles and request context
-│   │   └── auth/ · controller/ · dto/ · entity/ · mapper/ · service/
-│   ├── tokenpack/                # Catalog, catalog cache and sale stock
-│   │   └── controller/ · entity/ · mapper/ · service/{cache,impl}/
-│   ├── seckill/                  # Admission, order status and persistence
-│   │   └── controller/ · entity/ · mapper/ · service/impl/
-│   ├── provider/                 # Provider profiles, categories and nearby search
-│   ├── community/                # Posts, follows and image uploads
-│   ├── ai/                       # Local assistant, memory and tools
-│   │   └── config/ · controller/ · entity/ · mapper/ · repository/ · service/ · tools/
-│   ├── infrastructure/
-│   │   ├── cache/                # Reusable cache strategies
-│   │   ├── redis/                # Reservations, sessions, sign-ins and indexes
-│   │   ├── lock/                 # Distributed locks and Redisson configuration
-│   │   ├── limiter/              # Rate-limit annotations and aspect
-│   │   └── mq/                   # Kafka publisher, listener and retry policy
-│   ├── config/                   # MVC, MyBatis and exception handling
-│   └── common/                   # API results and shared types
-├── src/main/resources/
-│   ├── application.yaml
-│   ├── db/                       # Schema, migration and demo fixtures
-│   ├── mapper/TokenPackMapper.xml
-│   ├── lua/                      # Reservation, rate limiting and unlock
-│   └── static/consultant.html
-├── src/test/java/com/tokenflash/
-├── scripts/warm-token-pack.sh
-├── docs/
-└── .github/workflows/build.yml
+│   ├── user/                  Login and sessions
+│   ├── tokenpack/             Current catalog and two-level cache
+│   ├── seckill/               Current reservations, order persistence and status
+│   ├── infrastructure/       Redis, rate limiting and Kafka adapters
+│   └── ai/                    Local assistant reference
+├── src/main/resources/lua/    Redis scripts
+└── docs/                      Architecture, API migration and JMeter plan
 ```
 
+See the [architecture guide](docs/architecture.en.md) for source paths, current and target routes, and load-test acceptance criteria.
+
 ## Quick start
+
+These commands start the runnable TokenFlash baseline, whose demo still shows model packs.
 
 Install JDK 17, Maven 3.6+, MySQL, Redis, Kafka, and Nginx. Use a fresh local database. The base SQL recreates the training tables in that database.
 
@@ -154,11 +122,11 @@ Open the [local catalog](http://127.0.0.1:8080/). Choose a pack, sign in, submit
 
 **Run the checks.** With the test database, Redis and Kafka topic initialized as above, run `mvn clean verify`. The order-flow test exercises the catalog mapper, login guard, Lua admission, Kafka listener and committed stock through the HTTP routes. GitHub Actions provisions isolated services for the same command.
 
-## Implementation status and roadmap
+## Delivery order
 
-The Kafka listener commits offsets after each record is handled. It retries failures up to three times at one-second intervals and logs exhausted records. The Redis reservation, Kafka publication, and MySQL transaction span separate systems. Uncertain publication or exhausted retries leave reservations for reconciliation. Durable recovery, replay, and compensation are future work.
+Measure the existing TokenFlash baseline, add the gateway, and rerun the same workload. Then migrate the skin catalog and claim APIs, build the React app, and integrate the read-only assistant. Performance reports will use measured GameSecKill results. GitHub Actions currently runs the backend integration suite.
 
-The learning order is **Caffeine and Guava → Kafka acknowledgments, retries, and idempotency → React + TypeScript frontend → Function Calling**. The course assistant is available under a local reference profile. Future token-pack tools start with read-only catalog queries. [Learning and interview guide, in Chinese](docs/learning-guide.md)
+Kafka logs exhausted retries for reconciliation. Durable failure records, replay, and compensation are future work. [Learning and interview guide, in Chinese](docs/learning-guide.md)
 
 ## Credits
 

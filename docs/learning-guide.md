@@ -32,18 +32,24 @@
 
 口述示例：“接口把持久化订单和扣库存放到 Kafka 消费侧。MySQL 事务提交后才成功结束消费方法。遇到重复投递，通过用户与包的唯一约束及事务保证同一订单只扣一次库存。”
 
-## 3. React + TypeScript 与 Nginx
+## 3. Gateway 统一路由与二级限流
 
-用 React、TypeScript 和 React Router 实现目录、登录、秒杀反馈和订单确认，沿用 Java API。开发使用 Vite 代理，部署时 Nginx 提供构建产物并转发 `/api`。目录与结构见[架构文档](architecture.md#react-全栈方案)。
+先用 Nginx → Gateway → Spring Boot 串起同源 API。Gateway 按来源和路由用令牌桶限速，后端按已登录用户和活动用 Redis 滑动窗口限速。口述时沿着一次请求走完，说明进入后端后何时由 Lua 判定库存与一人一券。[目标架构](architecture.md#gameseckill-目标架构)
 
-## 4. Function Calling
+## 4. JMeter 与全链路验证
 
-先理解 `ChatController → ConsultantService → AiConfig` 如何注册工具，及 `RedisChatMemoryStore` 如何保存会话窗口。课程示例在 `consultant-local` profile 中供本机阅读和调试。Token 包版本优先从只读的目录和活动查询开始，订单查询绑定登录用户。涉及写入的工具等业务权限和确认流程设计完成后再加入。
+先用现有 TokenFlash API 测基线，再按同一负载复测网关和 GameSecKill。面试时分开讲 HTTP 受理延迟、到账可查延迟、最终落库率和库存对账。性能数字使用带环境和对照条件的本项目实测。[测试设计](architecture.md#jmeter-压测方案)
 
-## 简历草稿
+## 5. React + TypeScript 与客服
 
-- 搭建基于 Spring Boot、MySQL、Redis Lua、Kafka 的大模型 Token 包秒杀平台，使用 Lua 原子预扣活动库存与校验一人一包。
-- 将创建订单和数据库扣库存移至 Kafka 消费侧，通过记录级 offset 提交、有限重试、数据库事务与业务唯一索引处理重复消费。
-- 实现基于 Caffeine 与 Redis 的 Token 包目录缓存，支持配置切换 MySQL、Redis、两级缓存三种路径。
+React、TypeScript 和 React Router 实现活动目录、登录、抢券反馈与到账查询。Vite 用于开发和构建，部署时 Nginx 提供静态资源，API 交给 Gateway。[前端规划](architecture.md#react-全栈方案)
 
-压测、跨系统补偿、React SPA 与客服上线能力等实际完成后，再补进简历。
+通过现有本地参考了解 `ChatController → ConsultantService → AiConfig` 如何注册工具，以及 `RedisChatMemoryStore` 如何保存会话。游戏客服计划接入 DeepSeek API，使用 Function Calling 查询活动规则、适用皮肤与本人领券结果。用户身份来自后端会话，业务工具返回实时结果。
+
+## 简历讲解顺序
+
+- 网关统一路由与二级限流。讲清来源限流、用户限流和 Lua 业务校验各自发生的位置。
+- 热点优惠券抢领。顺着 Redis 预扣、Kafka 确认、消费事务和数据库唯一索引讲。
+- 多级缓存优化。讲清本地刷新、Redis TTL 和三档读路径的压测对照。
+- Agent 客服。解释对话记忆与工具调用分别承担的职责。
+- JMeter 全链路验证。说明场景、负载、两段延迟、最终到账和对账证据。
