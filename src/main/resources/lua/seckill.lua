@@ -1,4 +1,4 @@
--- KEYS: Stock counter, reserved users, sale window. ARGV: user ID, current epoch second.
+-- KEYS: Stock counter, users who already claimed, sale window. ARGV: user ID, current epoch second.
 local now = tonumber(ARGV[2])
 local window = redis.call('HMGET', KEYS[3], 'begin', 'end')
 local startAt = tonumber(window[1])

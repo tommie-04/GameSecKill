@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e18">
+  <title>GameSecKill · 游戏皮肤限时活动</title>
+  <link rel="stylesheet" href="/assets/store.css">
+  <script src="/assets/store.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="GameSecKill 首页"><span class="brand-mark" aria-hidden="true"></span>GameSecKill</a>
+      <nav aria-label="主导航">
+        <a href="#campaigns">限时活动</a>
+        <button class="link" id="status-open">到账查询</button>
+      </nav>
+      <button class="button secondary" id="account">登录</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <h1 id="hero-title">皮肤优惠券<br><span>限量开抢</span></h1>
+        <p>发现游戏皮肤限时活动，领取优惠券。<br>每个账号每场活动限领一张。</p>
+        <a class="button primary" href="#campaigns">浏览活动 <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="campaigns" id="campaigns" aria-labelledby="campaign-title">
+      <div class="section-header">
+        <h2 id="campaign-title">限时活动</h2>
+        <label class="filter">
+          <span>游戏</span>
+          <select id="game-filter"><option value="">全部游戏</option></select>
+        </label>
+      </div>
+      <p id="catalog-message" class="catalog-message" role="status">正在加载活动…</p>
+      <button id="retry-catalog" class="button secondary" hidden>重新加载</button>
+      <div id="campaign-list" class="grid"></div>
+    </section>
+
+    <template id="campaign-card">
+      <article class="card">
+        <div class="card-top">
+          <span class="game-name"></span>
+          <span class="status-badge"></span>
+        </div>
+        <div class="card-body">
+          <p class="skin-name"></p>
+          <h3></h3>
+          <p class="description"></p>
+          <div class="coupon">
+            <span class="discount"></span>
+            <span class="stock"></span>
+          </div>
+          <dl class="details">
+            <div><dt>活动时间</dt><dd class="window"></dd></div>
+            <div><dt>使用规则</dt><dd class="rules"></dd></div>
+          </dl>
+          <button type="button" class="button primary claim">立即抢券</button>
+        </div>
+      </article>
+    </template>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span>GameSecKill</span>
+      <button class="link" id="support-open">智能客服 <span aria-hidden="true">↗</span></button>
+    </div>
+  </footer>
+
+  <dialog id="login-dialog" aria-labelledby="login-title">
+    <div class="dialog-header">
+      <h2 id="login-title">登录</h2>
+      <button type="button" class="close" data-close aria-label="关闭">×</button>
+    </div>
+    <form id="login-form" class="dialog-body">
+      <label for="phone">手机号</label>
+      <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="numeric" pattern="1[0-9]{10}" maxlength="11" required>
+      <label for="code">验证码</label>
+      <div class="input-row">
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        <button type="button" class="button secondary" id="request-code">获取验证码</button>
+      </div>
+      <p class="feedback" id="login-feedback" role="status"></p>
+      <button type="submit" class="button primary">登录</button>
+    </form>
+  </dialog>
+
+  <dialog id="status-dialog" aria-labelledby="status-title">
+    <div class="dialog-header">
+      <h2 id="status-title">领券到账查询</h2>
+      <button type="button" class="close" data-close aria-label="关闭">×</button>
+    </div>
+    <form id="status-form" class="dialog-body">
+      <label for="claim-id">领券请求 ID</label>
+      <input id="claim-id" name="claimId" inputmode="numeric" pattern="[0-9]{1,19}" required>
+      <p class="feedback" id="status-feedback" role="status"></p>
+      <button type="submit" class="button primary">查询到账</button>
+    </form>
+  </dialog>
+
+  <dialog id="support-dialog" aria-labelledby="support-title">
+    <div class="dialog-header">
+      <h2 id="support-title">智能客服</h2>
+      <button type="button" class="close" data-close aria-label="关闭">×</button>
+    </div>
+    <div id="chat-log" class="chat-log" role="log" aria-label="会话记录"></div>
+    <form id="support-form" class="dialog-body">
+      <label for="support-message">你的问题</label>
+      <textarea id="support-message" name="message" rows="2" maxlength="500" placeholder="例如，这张券适用于哪款皮肤？" required></textarea>
+      <p class="feedback" id="support-feedback" role="status"></p>
+      <button type="submit" class="button primary">发送</button>
+    </form>
+  </dialog>
+
+  <div id="notice" class="notice" role="status" hidden></div>
+</body>
+</html>

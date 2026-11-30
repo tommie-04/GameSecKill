@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.gameseckill.campaign.mapper.SkinCampaignMapper">
+    <select id="listCampaigns" resultType="com.gameseckill.campaign.entity.SkinCampaign">
+        SELECT c.id, c.game_id, c.game_name, c.skin_name, c.title, c.sub_title, c.rules,
+               c.discount_value, s.stock, s.begin_time, s.end_time
+        FROM skin_campaign c
+        JOIN campaign_stock s ON s.campaign_id = c.id
+        <if test="gameId != 0">
+            WHERE c.game_id = #{gameId}
+        </if>
+        ORDER BY c.id
+    </select>
+</mapper>

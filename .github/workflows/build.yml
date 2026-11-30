@@ -13,11 +13,11 @@ jobs:
       mysql:
         image: mysql:8.4
         env:
-          MYSQL_DATABASE: tokenflash
+          MYSQL_DATABASE: gameseckill
           MYSQL_ROOT_PASSWORD: ci-local
           MYSQL_ROOT_HOST: "%"
         ports: ["3306:3306"]
-        options: --health-cmd="mysql --protocol=tcp -h 127.0.0.1 -u root -pci-local tokenflash -e 'SELECT 1'" --health-interval=5s --health-timeout=3s --health-retries=30
+        options: --health-cmd="mysql --protocol=tcp -h 127.0.0.1 -u root -pci-local gameseckill -e 'SELECT 1'" --health-interval=5s --health-timeout=3s --health-retries=30
       redis:
         image: redis:7
         ports: ["6379:6379"]
@@ -37,11 +37,11 @@ jobs:
         env:
           MYSQL_PWD: ci-local
         run: |
-          for script in schema token-packs token-pack-demo; do
-            mysql -h 127.0.0.1 -u root tokenflash < "src/main/resources/db/$script.sql"
+          for script in schema skin-campaign-demo; do
+            mysql -h 127.0.0.1 -u root gameseckill < "src/main/resources/db/$script.sql"
           done
           docker exec "${{ job.services.kafka.id }}" /opt/kafka/bin/kafka-topics.sh \
             --bootstrap-server localhost:9092 --create --if-not-exists \
-            --topic seckill-voucher-order --partitions 1 --replication-factor 1
+            --topic skin-coupon-claims --partitions 1 --replication-factor 1
       - name: Test and package
         run: mvn -B clean verify

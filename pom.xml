@@ -8,11 +8,11 @@
         <version>2.7.18</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
-    <groupId>com.tokenflash</groupId>
-    <artifactId>tokenflash</artifactId>
+    <groupId>com.gameseckill</groupId>
+    <artifactId>gameseckill</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>TokenFlash</name>
-    <description>LLM token-pack catalog and flash sale</description>
+    <name>GameSecKill</name>
+    <description>Game skin coupon campaigns and flash sales</description>
     <properties>
         <java.version>17</java.version>
     </properties>
@@ -71,12 +71,6 @@
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>
             <version>5.7.17</version>
-        </dependency>
-        <!--redisson-->
-        <dependency>
-            <groupId>org.redisson</groupId>
-            <artifactId>redisson</artifactId>
-            <version>3.17.7</version>
         </dependency>
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
