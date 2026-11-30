@@ -120,3 +120,5 @@ flowchart LR
 | 异步到账 | 提取请求 ID 并以固定间隔轮询，分开记录提交 HTTP 的 P95/P99 和首次可见到账的 P95/P99，以及 Kafka lag 与最终到账率。 |
 
 JMeter 以 CLI 模式运行。每轮保存版本、机器规格、并发、预热、持续时间及初始库存，保留 JTL、HTML 报告与 MySQL 对账记录。性能结果以实测为准。[JMeter CLI](https://jmeter.apache.org/usermanual/get-started.html) · [JMeter HTML 报告](https://jmeter.apache.org/usermanual/generating-dashboard.html)
+
+先把 Gateway 与现有抢券服务作为两个独立部署单元，使用固定上游地址。网关按自己的 Spring Boot 版本选 Spring Cloud BOM。测量目录读负载后，再决定是否独立部署目录服务。

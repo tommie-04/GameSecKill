@@ -89,3 +89,7 @@ nginx -p "$PWD/frontend/" -c conf/nginx.conf
 ## 来源
 
 基于[黑马程序员 Redis 实战课程](https://www.bilibili.com/video/BV1cr4y1671t)、[基础代码](https://github.com/cs001020/hmdp)和[扩展学习材料](https://www.yuque.com/kdoxioc/qp0wtr/zvp8tfp6sunsglpt)整理。
+
+## 实施顺序
+
+[Gateway 计划](gateway/) → Kafka 异步发券 → Caffeine + Redis → DeepSeek 工具调用 → [JMeter 对账压测](perf/jmeter/)。每阶段的验收、八股和追问钩子见[学习路线](docs/interview-roadmap.md)。

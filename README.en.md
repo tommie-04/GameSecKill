@@ -91,3 +91,7 @@ See the [architecture and directory map](docs/architecture.en.md) and the [learn
 ## Credits
 
 Based on the [Heima Redis course](https://www.bilibili.com/video/BV1cr4y1671t), its [base code](https://github.com/cs001020/hmdp), and the [extended study materials](https://www.yuque.com/kdoxioc/qp0wtr/zvp8tfp6sunsglpt).
+
+## Implementation sequence
+
+[Standalone Gateway](gateway/) → Kafka-backed issuance → Caffeine and Redis → DeepSeek tool calls → [JMeter reconciliation](perf/jmeter/). See the [implementation and interview roadmap](docs/interview-roadmap.md) for the acceptance criteria.

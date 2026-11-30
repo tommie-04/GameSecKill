@@ -120,3 +120,5 @@ Measure the current GameSecKill API, then replay the same traffic after adding G
 | Issuance latency | Extract the request ID and poll at a fixed interval. Report submit HTTP P95/P99 and submit-to-visible-issuance P95/P99 separately. Record Kafka lag and the percentage of accepted claims issued. |
 
 Run JMeter in CLI mode. Record software versions, hardware, concurrency, warmup, duration, and starting stock. Retain the JTL, HTML report, and MySQL reconciliation output. Publish measured results with their test conditions. [JMeter CLI](https://jmeter.apache.org/usermanual/get-started.html) · [JMeter HTML reports](https://jmeter.apache.org/usermanual/generating-dashboard.html)
+
+First deploy Gateway and the existing issuance service separately, with a fixed upstream URI. Match the Spring Cloud BOM to the gateway’s own Spring Boot version. Use observed catalog load to decide whether to extract catalog reads.
