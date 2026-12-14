@@ -93,7 +93,3 @@ nginx -p "$PWD/frontend/" -c conf/nginx.conf
 ## 实施顺序
 
 [Gateway 计划](gateway/) → Kafka 异步发券 → Caffeine + Redis → DeepSeek 工具调用 → [JMeter 对账压测](perf/jmeter/)。每阶段的验收、八股和追问钩子见[学习路线](docs/interview-roadmap.md)。
-
-## 贡献致谢
-
-本页文档由项目维护者和 [Codex](https://github.com/codex-cli) 共同整理。
