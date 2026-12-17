@@ -45,6 +45,9 @@ class ReservationTest {
         assertEquals("已有有效订单", reservations.reserve(campaign, 42).getErrorMsg());
         fulfillment.issue(closed.replace(first, second));
         fulfillment.issue(closed.replace(first, second));
+        redis.delete("gameseckill:paid:owners:" + campaign);
+        reservations.warm();
+        assertEquals("已有有效订单", reservations.reserve(campaign, 42).getErrorMsg());
         assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM coupon_claim WHERE campaign_id=?", Integer.class, campaign));
         assertEquals(0, db.queryForObject("SELECT stock FROM campaign_stock WHERE campaign_id=?", Integer.class, campaign));
         db.update("DELETE FROM coupon_claim WHERE campaign_id=?", campaign);

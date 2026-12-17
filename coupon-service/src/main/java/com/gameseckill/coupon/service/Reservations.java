@@ -49,6 +49,10 @@ public class Reservations {
                     "begin", Long.toString(row.getTimestamp("begin_time").toInstant().getEpochSecond()),
                     "end", Long.toString(row.getTimestamp("end_time").toInstant().getEpochSecond())));
         });
+        db.query("SELECT campaign_id,user_id,id FROM reservation WHERE state <> 'CLOSED'", row -> {
+            redis.opsForHash().putIfAbsent(owners(row.getLong("campaign_id")),
+                    row.getString("user_id"), row.getString("id"));
+        });
     }
 
     public Result reserve(long campaign, long user) {
