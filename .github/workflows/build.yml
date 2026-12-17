@@ -45,11 +45,5 @@ jobs:
           mysql -h 127.0.0.1 -u root coupon_db < coupon-service/src/main/resources/schema.sql
           mysql -h 127.0.0.1 -u root -e "CREATE DATABASE campaign_db"
           mysql -h 127.0.0.1 -u root campaign_db < campaign-service/src/main/resources/schema.sql
-          for script in schema skin-campaign-demo; do
-            mysql -h 127.0.0.1 -u root gameseckill < "backend/src/main/resources/db/$script.sql"
-          done
-          docker exec "${{ job.services.kafka.id }}" /opt/kafka/bin/kafka-topics.sh \
-            --bootstrap-server localhost:9092 --create --if-not-exists \
-            --topic skin-coupon-claims --partitions 1 --replication-factor 1
       - name: Test and package
         run: mvn -B clean verify

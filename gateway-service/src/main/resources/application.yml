@@ -61,7 +61,7 @@ spring:
               predicates:
                 - Path=/api/orders,/api/orders/**
             - id: support
-              uri: ${SUPPORT_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              uri: ${SUPPORT_URI:${BACKEND_URI:http://127.0.0.1:8095}}
               predicates:
                 - Method=POST
                 - Path=/api/support/chat
