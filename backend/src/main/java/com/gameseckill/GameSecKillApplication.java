@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.retry.annotation.EnableRetry;
 
-@MapperScan({"com.gameseckill.campaign.mapper", "com.gameseckill.seckill.mapper", "com.gameseckill.user.mapper"})
+@MapperScan({"com.gameseckill.campaign.mapper", "com.gameseckill.seckill.mapper"})
 @EnableRetry
 @EnableKafka
 @SpringBootApplication

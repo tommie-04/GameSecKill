@@ -26,6 +26,7 @@ jobs:
         ports: ["9092:9092"]
     env:
       MYSQL_PASSWORD: ci-local
+      MYSQL_DATABASE: gameseckill
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -37,6 +38,7 @@ jobs:
         env:
           MYSQL_PWD: ci-local
         run: |
+          mysql -h 127.0.0.1 -u root gameseckill < user-service/src/main/resources/schema.sql
           for script in schema skin-campaign-demo; do
             mysql -h 127.0.0.1 -u root gameseckill < "backend/src/main/resources/db/$script.sql"
           done

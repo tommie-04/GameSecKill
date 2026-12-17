@@ -39,7 +39,7 @@ spring:
                     redis-rate-limiter.burstCapacity: ${GATEWAY_CLAIM_BURST:20}
                     redis-rate-limiter.requestedTokens: ${GATEWAY_CLAIM_COST:1}
             - id: user
-              uri: ${USER_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              uri: ${USER_URI:${BACKEND_URI:http://127.0.0.1:8091}}
               predicates:
                 - Path=/api/user/**
             - id: catalog

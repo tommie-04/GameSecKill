@@ -49,7 +49,7 @@ class DiscoveryTest {
 
     Set<String> sample() throws Exception {
         var client = HttpClient.newHttpClient();
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/user/me")).build();
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/user/code")).build();
         Set<String> responses = new HashSet<>();
         for (int i = 0; i < 4; i++) {
             responses.add(client.send(request, HttpResponse.BodyHandlers.ofString()).body());

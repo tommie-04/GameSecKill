@@ -32,6 +32,9 @@ public class UserController {
     private IUserService userService;
 
     @Resource
+    private com.gameseckill.infrastructure.redis.UserSessionStore sessions;
+
+    @Resource
     private IUserInfoService userInfoService;
 
     /**
@@ -58,8 +61,9 @@ public class UserController {
      * @return 无
      */
     @PostMapping("/logout")
-    public Result logout(){
-        return Result.fail("功能未完成");
+    public Result logout(@RequestHeader("Authorization") String token) {
+        sessions.logout(token);
+        return Result.ok();
     }
 
     @GetMapping("/me")

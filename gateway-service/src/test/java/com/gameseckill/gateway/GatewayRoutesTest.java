@@ -31,6 +31,9 @@ class GatewayRoutesTest {
                     return res.sendGroups(Flux.just(Mono.just(res.alloc().buffer().writeByte('A')),
                             lastChunk.asMono().map(s -> res.alloc().buffer().writeByte('B'))));
                 }
+                if (req.uri().equals("/user/me")) {
+                    return res.sendString(Mono.just(req.requestHeaders().get("X-User-Id")));
+                }
                 String echo = req.method() + " " + req.uri() + " " + req.requestHeaders().get("Authorization");
                 return res.sendString(req.receive().aggregate().asString().defaultIfEmpty("").map(body -> echo + body));
             }).bindNow();
@@ -48,12 +51,35 @@ class GatewayRoutesTest {
         backend.disposeNow();
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    org.springframework.data.redis.core.ReactiveStringRedisTemplate redis;
+    final String token = UUID.randomUUID().toString();
+    final String key = "gameseckill:login:session:" + token;
+
+    @org.junit.jupiter.api.BeforeEach
+    void login() {
+        redis.opsForHash().put(key, "id", "42").block();
+        redis.expire(key, Duration.ofMinutes(1)).block();
+    }
+
+    @org.junit.jupiter.api.AfterEach
+    void logout() {
+        redis.delete(key).block();
+    }
+
+    @Test
+    void rejectsExpiredSessionsAndOverwritesForgedIdentity() throws Exception {
+        assertEquals("42", send(request("/api/user/me").header("X-User-Id", "123")).body());
+        logout();
+        assertEquals(401, send(request("/api/user/me")).statusCode());
+    }
+
     @LocalServerPort int port;
     final HttpClient client = HttpClient.newHttpClient();
 
     HttpRequest.Builder request(String path) {
         return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-                .timeout(Duration.ofSeconds(5)).header("Authorization", "demo");
+                .timeout(Duration.ofSeconds(5)).header("Authorization", token);
     }
 
     HttpResponse<String> send(HttpRequest.Builder builder) throws Exception {
@@ -62,10 +88,10 @@ class GatewayRoutesTest {
 
     @Test
     void forwardsOnlyMappedPathsWithBodyQueryAndToken() throws Exception {
-        assertEquals("POST /user/login demo{}", send(request("/api/user/login")
+        assertEquals("POST /user/login " + token + "{}", send(request("/api/user/login")
                 .POST(HttpRequest.BodyPublishers.ofString("{}"))).body());
-        assertEquals("GET /skin-campaigns?gameId=1 demo", send(request("/api/skin-campaigns?gameId=1")).body());
-        assertEquals("GET /coupon-claims/42 demo", send(request("/api/coupon-claims/42")).body());
+        assertEquals("GET /skin-campaigns?gameId=1 " + token, send(request("/api/skin-campaigns?gameId=1")).body());
+        assertEquals("GET /coupon-claims/42 " + token, send(request("/api/coupon-claims/42")).body());
         assertEquals(404, send(request("/api/internal")).statusCode());
         assertEquals(404, send(request("/api/skin-campaigns/101/claims")).statusCode());
     }
@@ -73,7 +99,7 @@ class GatewayRoutesTest {
     @Test
     void sharesOneBucketAcrossCampaignsButNotSourcesOrReads() throws Exception {
         String source = UUID.randomUUID().toString();
-        assertEquals("POST /skin-campaigns/101/claims demo", send(claim(source, 101)).body());
+        assertEquals("POST /skin-campaigns/101/claims " + token, send(claim(source, 101)).body());
         assertEquals(429, send(claim(source, 102)).statusCode());
         assertEquals(200, send(claim(source + "-other", 101)).statusCode());
         assertEquals(200, send(request("/api/skin-campaigns").header("X-Real-IP", source)).statusCode());

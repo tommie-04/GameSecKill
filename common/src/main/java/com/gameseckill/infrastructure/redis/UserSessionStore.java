@@ -35,6 +35,10 @@ public class UserSessionStore {
         redis.expire(key, LOGIN_USER_TTL, TimeUnit.MINUTES);
     }
 
+    public void logout(String token) {
+        redis.delete(LOGIN_USER_KEY + token);
+    }
+
     public UserDTO refreshSession(String token) {
         String key = LOGIN_USER_KEY + token;
         Map<Object, Object> fields = redis.opsForHash().entries(key);

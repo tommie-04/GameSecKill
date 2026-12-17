@@ -6,6 +6,8 @@
     <packaging>pom</packaging>
     <modules>
         <module>gateway-service</module>
+        <module>common</module>
+        <module>user-service</module>
         <module>backend</module>
     </modules>
 </project>
