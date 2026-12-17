@@ -20,10 +20,10 @@ flowchart TD
   S -. OpenFeign .-> A
   S -. OpenFeign .-> O
   S -. OpenFeign .-> C
-  U --> UD[(user_db)]
-  A --> AD[(campaign_db)]
-  C --> CD[(coupon_db)]
-  O --> OD[(order_db)]
+  U --> UD[("mysql-user / user_db")]
+  A --> AD[("mysql-campaign / campaign_db")]
+  C --> CD[("mysql-coupon / coupon_db")]
+  O --> OD[("mysql-order / order_db")]
 ```
 
 ```text
@@ -38,9 +38,9 @@ GameSecKill/
 ├── support-service/    AiConfig · CouponSupportTools · RedisChatMemoryStore
 ├── frontend/           React · TypeScript · Vite · Tailwind
 ├── compose.yaml
-├── deploy/             init.sql · nginx.conf
+├── deploy/             nginx.conf · import-claims.sql
 ├── scripts/            start.sh
-├── perf/jmeter/        flow.jmx · verify.sql · results/
+├── perf/jmeter/        flow.jmx · verify.py · results/
 ├── specs/paid-coupon/  spec.md
 └── docs/
 ```
@@ -85,4 +85,4 @@ Gateway runs Boot 4 and business services run Boot 2.7. Applications are package
 
 Catalog stock is the initial allocation. The coupon database holds remaining stock. Each transactional service owns its outbox. Record offsets follow successful processing. Three retries at one-second intervals precede delivery to the original topic with a .DLT suffix. Check the reservation, order and voucher before replay.
 
-The demo starts with fresh databases. [Import previous free claims](../deploy/import-claims.sql) from the original gameseckill schema on the same MySQL instance before starting services. Use empty target schemas without demo rows and a clean Redis namespace.
+Four MySQL 8.4 containers share one Docker host. Each owns its data volume, schema and application account. [Ports and migration](paid-coupon-design.md)

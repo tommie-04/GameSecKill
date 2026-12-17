@@ -10,14 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_DATABASE: gameseckill
-          MYSQL_ROOT_PASSWORD: ci-local
-          MYSQL_ROOT_HOST: "%"
-        ports: ["3306:3306"]
-        options: --health-cmd="mysql --protocol=tcp -h 127.0.0.1 -u root -pci-local gameseckill -e 'SELECT 1'" --health-interval=5s --health-timeout=3s --health-retries=30
       redis:
         image: redis:7
         ports: ["6379:6379"]
@@ -33,20 +25,12 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Initialize test schema and topic
-        env:
-          MYSQL_PWD: ci-local
-        run: |
-          mysql -h 127.0.0.1 -u root -e "CREATE DATABASE user_db"
-          mysql -h 127.0.0.1 -u root user_db < user-service/src/main/resources/schema.sql
-          mysql -h 127.0.0.1 -u root -e "CREATE DATABASE order_db"
-          mysql -h 127.0.0.1 -u root order_db < order-service/src/main/resources/schema.sql
-          mysql -h 127.0.0.1 -u root -e "CREATE DATABASE coupon_db"
-          mysql -h 127.0.0.1 -u root coupon_db < coupon-service/src/main/resources/schema.sql
-          mysql -h 127.0.0.1 -u root -e "CREATE DATABASE campaign_db"
-          mysql -h 127.0.0.1 -u root campaign_db < campaign-service/src/main/resources/schema.sql
+      - name: Start isolated MySQL instances
+        run: docker compose up -d --wait mysql-user mysql-campaign mysql-coupon mysql-order
       - name: Test and package
         run: mvn -B clean verify
+      - name: Reconcile inventory and orders
+        run: python3 perf/jmeter/verify.py
       - uses: actions/setup-node@v4
         with:
           node-version: 22

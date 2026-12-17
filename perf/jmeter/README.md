@@ -17,7 +17,7 @@
 ```sh
 CACHE_MODE=mysql docker compose up -d --no-deps --force-recreate campaign
 PLAYERS=4 LOOPS=25 ./perf/jmeter/run.sh
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot' < perf/jmeter/verify.sql
+python3 perf/jmeter/verify.py
 ```
 
 抢购实测使用隔离环境中 8 个不同 Redis 测试会话，单一来源，1 秒启动，每人请求一次。将 SESSION_PREFIX 设为测试令牌的共同前缀，编号从 1 开始。仅在演示库使用，操作会预占真实测试库存。
@@ -62,5 +62,5 @@ PLAYERS=8 LOOPS=1 API_PATH=orders ./perf/jmeter/run.sh
 ```sh
 REDIS_PORT=6379 bash perf/jmeter/limits.sh
 python3 perf/jmeter/receipt.py
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot' < perf/jmeter/verify.sql
+python3 perf/jmeter/verify.py
 ```

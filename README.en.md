@@ -38,15 +38,17 @@ flowchart TD
   S -. OpenFeign .-> A
   S -. OpenFeign .-> O
   S -. OpenFeign .-> C
-  U --> UD[(user_db)]
-  A --> AD[(campaign_db)]
-  C --> CD[(coupon_db)]
-  O --> OD[(order_db)]
+  U --> UD[("mysql-user / user_db")]
+  A --> AD[("mysql-campaign / campaign_db")]
+  C --> CD[("mysql-coupon / coupon_db")]
+  O --> OD[("mysql-order / order_db")]
 ```
 
 Gateway limits requests per source. A Redis sliding window limits each player per campaign. After Lua admission, one MySQL transaction decrements stock, records the reservation and stores the outgoing event. The API returns a string ID shared by the reservation, order and voucher.
 
 ## Quick start
+
+Four MySQL 8.4 containers share one Docker host. Each owns its data volume, schema and application account. [Ports and migration](docs/paid-coupon-design.md)
 
 Install JDK 17, Maven, Node.js 22, npm and Docker Compose v2.20.2+. Run from the repository root.
 
@@ -73,9 +75,9 @@ GameSecKill/
 ├── support-service/    AiConfig · CouponSupportTools · RedisChatMemoryStore
 ├── frontend/           React · TypeScript · Vite · Tailwind
 ├── compose.yaml
-├── deploy/             init.sql · nginx.conf
+├── deploy/             nginx.conf · import-claims.sql
 ├── scripts/            start.sh
-├── perf/jmeter/        flow.jmx · verify.sql · results/
+├── perf/jmeter/        flow.jmx · verify.py · results/
 ├── specs/paid-coupon/  spec.md
 └── docs/
 ```

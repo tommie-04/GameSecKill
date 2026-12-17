@@ -20,10 +20,10 @@ flowchart TD
   S -. OpenFeign .-> A
   S -. OpenFeign .-> O
   S -. OpenFeign .-> C
-  U --> UD[(user_db)]
-  A --> AD[(campaign_db)]
-  C --> CD[(coupon_db)]
-  O --> OD[(order_db)]
+  U --> UD[("mysql-user / user_db")]
+  A --> AD[("mysql-campaign / campaign_db")]
+  C --> CD[("mysql-coupon / coupon_db")]
+  O --> OD[("mysql-order / order_db")]
 ```
 
 ```text
@@ -38,9 +38,9 @@ GameSecKill/
 ├── support-service/    AiConfig · CouponSupportTools · RedisChatMemoryStore
 ├── frontend/           React · TypeScript · Vite · Tailwind
 ├── compose.yaml
-├── deploy/             init.sql · nginx.conf
+├── deploy/             nginx.conf · import-claims.sql
 ├── scripts/            start.sh
-├── perf/jmeter/        flow.jmx · verify.sql · results/
+├── perf/jmeter/        flow.jmx · verify.py · results/
 ├── specs/paid-coupon/  spec.md
 └── docs/
 ```
@@ -85,4 +85,4 @@ Gateway 使用 Spring Boot 4，业务服务沿用 Boot 2.7。各应用独立打�
 
 活动库中的 stock 是活动初始配额，券库 campaign_stock 保存剩余库存。券库与订单库各有 outbox。消费者提交数据库事务后按记录提交位点，失败每隔一秒重试三次，再投递到原主题加 .DLT。重放前先查预占 ID、订单和券的状态。
 
-本地演示使用新库。历史免费券可通过 [迁移脚本](../deploy/import-claims.sql) 从同一 MySQL 上的 gameseckill 库一次导入，目标库须为空且跳过演示数据，见[迁移步骤](paid-coupon-design.md)。
+四个 MySQL 8.4 实例运行在同一台 Docker 主机，各有独立数据卷、业务库和账号。[端口与旧库迁移](paid-coupon-design.md)

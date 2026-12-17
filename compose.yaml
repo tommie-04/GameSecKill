@@ -1,6 +1,5 @@
 name: gameseckill
 x-env: &env
-  MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local-demo}
   REDIS_HOST: redis
   KAFKA_BOOTSTRAP_SERVERS: kafka:9092
   NACOS_ENABLED: "true"
@@ -10,30 +9,65 @@ x-java: &java
   restart: "on-failure:3"
   image: eclipse-temurin:17-jre
   command: java -jar /app.jar
-  depends_on:
-    mysql: {condition: service_healthy}
+  depends_on: &dependencies
     redis: {condition: service_healthy}
     nacos: {condition: service_healthy}
     kafka: {condition: service_healthy}
+x-mysql: &mysql
+  image: mysql:8.4
+  command: --innodb-buffer-pool-size=48M --performance-schema=OFF --max-connections=60 --table-open-cache=256
+  healthcheck:
+    test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h127.0.0.1 -u"$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"']
+    interval: 5s
+    timeout: 5s
+    retries: 40
 services:
-  mysql:
-    image: mysql:8.4
+  mysql-user:
+    <<: *mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-local-demo}
-      MYSQL_ROOT_HOST: "%"
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: user_db
+      MYSQL_USER: user_app
+      MYSQL_PASSWORD: ${USER_DB_PASSWORD:-${MYSQL_PASSWORD:-local-demo}}
+    ports: ["127.0.0.1:13361:3306"]
     volumes:
-      - mysql:/var/lib/mysql
-      - ./deploy/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-      - ./user-service/src/main/resources/schema.sql:/schema/user.sql:ro
-      - ./campaign-service/src/main/resources/schema.sql:/schema/campaign.sql:ro
-      - ./campaign-service/src/main/resources/demo.sql:/schema/campaign-demo.sql:ro
-      - ./coupon-service/src/main/resources/schema.sql:/schema/coupon.sql:ro
-      - ./coupon-service/src/main/resources/demo.sql:/schema/coupon-demo.sql:ro
-      - ./order-service/src/main/resources/schema.sql:/schema/order.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL","mysqladmin ping -h127.0.0.1 --silent"]
-      interval: 5s
-      retries: 30
+      - mysql-user:/var/lib/mysql
+      - ./user-service/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+  mysql-campaign:
+    <<: *mysql
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: campaign_db
+      MYSQL_USER: campaign_app
+      MYSQL_PASSWORD: ${CAMPAIGN_DB_PASSWORD:-${MYSQL_PASSWORD:-local-demo}}
+    ports: ["127.0.0.1:13362:3306"]
+    volumes:
+      - mysql-campaign:/var/lib/mysql
+      - ./campaign-service/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./campaign-service/src/main/resources/demo.sql:/docker-entrypoint-initdb.d/02-demo.sql:ro
+  mysql-coupon:
+    <<: *mysql
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: coupon_db
+      MYSQL_USER: coupon_app
+      MYSQL_PASSWORD: ${COUPON_DB_PASSWORD:-${MYSQL_PASSWORD:-local-demo}}
+    ports: ["127.0.0.1:13363:3306"]
+    volumes:
+      - mysql-coupon:/var/lib/mysql
+      - ./coupon-service/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./coupon-service/src/main/resources/demo.sql:/docker-entrypoint-initdb.d/02-demo.sql:ro
+  mysql-order:
+    <<: *mysql
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_DATABASE: order_db
+      MYSQL_USER: order_app
+      MYSQL_PASSWORD: ${ORDER_DB_PASSWORD:-${MYSQL_PASSWORD:-local-demo}}
+    ports: ["127.0.0.1:13364:3306"]
+    volumes:
+      - mysql-order:/var/lib/mysql
+      - ./order-service/src/main/resources/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
   redis:
     image: redis:7
     command: redis-server --appendonly yes
@@ -88,30 +122,50 @@ services:
       - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
   user:
     <<: *java
+    depends_on:
+      <<: *dependencies
+      mysql-user: {condition: service_healthy}
     volumes: ["./user-service/target/user-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
     environment:
       <<: *env
-      MYSQL_URL: jdbc:mysql://mysql:3306/user_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
+      MYSQL_USER: user_app
+      MYSQL_PASSWORD: ${USER_DB_PASSWORD:-${MYSQL_PASSWORD:-local-demo}}
+      MYSQL_URL: jdbc:mysql://mysql-user:3306/user_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
       LOGGING_LEVEL_COM_GAMESECKILL_USER_SERVICE_IMPL: DEBUG
   campaign:
     <<: *java
+    depends_on:
+      <<: *dependencies
+      mysql-campaign: {condition: service_healthy}
     volumes: ["./campaign-service/target/campaign-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
     environment:
       <<: *env
-      MYSQL_URL: jdbc:mysql://mysql:3306/campaign_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
+      MYSQL_USER: campaign_app
+      MYSQL_PASSWORD: ${CAMPAIGN_DB_PASSWORD:-${MYSQL_PASSWORD:-local-demo}}
+      MYSQL_URL: jdbc:mysql://mysql-campaign:3306/campaign_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
       GAMESECKILL_CACHE_SKINCAMPAIGNLIST_MODE: ${CACHE_MODE:-caffeine}
   coupon:
     <<: *java
+    depends_on:
+      <<: *dependencies
+      mysql-coupon: {condition: service_healthy}
     volumes: ["./coupon-service/target/coupon-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
     environment:
       <<: *env
-      MYSQL_URL: jdbc:mysql://mysql:3306/coupon_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
+      MYSQL_USER: coupon_app
+      MYSQL_PASSWORD: ${COUPON_DB_PASSWORD:-${MYSQL_PASSWORD:-local-demo}}
+      MYSQL_URL: jdbc:mysql://mysql-coupon:3306/coupon_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
   order:
     <<: *java
+    depends_on:
+      <<: *dependencies
+      mysql-order: {condition: service_healthy}
     volumes: ["./order-service/target/order-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
     environment:
       <<: *env
-      MYSQL_URL: jdbc:mysql://mysql:3306/order_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
+      MYSQL_USER: order_app
+      MYSQL_PASSWORD: ${ORDER_DB_PASSWORD:-${MYSQL_PASSWORD:-local-demo}}
+      MYSQL_URL: jdbc:mysql://mysql-order:3306/order_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
   support:
     <<: *java
     volumes: ["./support-service/target/support-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
@@ -121,6 +175,9 @@ services:
       AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL_NAME: ${AI_MODEL_NAME:-deepseek-chat}
 volumes:
-  mysql:
+  mysql-user:
+  mysql-campaign:
+  mysql-coupon:
+  mysql-order:
   redis:
   brokerdata:

@@ -10,8 +10,8 @@ spring:
         server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: "${MYSQL_URL:jdbc:mysql://127.0.0.1:3306/${MYSQL_DATABASE:campaign_db}?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true}"
-    username: ${MYSQL_USER:root}
+    url: "${MYSQL_URL:jdbc:mysql://127.0.0.1:13362/${MYSQL_DATABASE:campaign_db}?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true}"
+    username: ${MYSQL_USER:campaign_app}
     password: "${MYSQL_PASSWORD:}"
   redis:
     host: ${REDIS_HOST:127.0.0.1}

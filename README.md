@@ -38,15 +38,17 @@ flowchart TD
   S -. OpenFeign .-> A
   S -. OpenFeign .-> O
   S -. OpenFeign .-> C
-  U --> UD[(user_db)]
-  A --> AD[(campaign_db)]
-  C --> CD[(coupon_db)]
-  O --> OD[(order_db)]
+  U --> UD[("mysql-user / user_db")]
+  A --> AD[("mysql-campaign / campaign_db")]
+  C --> CD[("mysql-coupon / coupon_db")]
+  O --> OD[("mysql-order / order_db")]
 ```
 
 Gateway 按请求来源执行令牌桶限流，券服务按用户和活动执行滑动窗口。Lua 预扣通过后，MySQL 在同一事务写入预占、条件扣库存并记录待发事件。接口返回字符串预占 ID，订单和券使用同一编号。
 
 ## 快速开始
+
+四个 MySQL 8.4 实例运行在同一台 Docker 主机，各有独立数据卷、业务库和账号。[端口与旧库迁移](docs/paid-coupon-design.md)
 
 准备 JDK 17、Maven、Node.js 22、npm、Docker Compose v2.20.2+。从仓库根目录运行。
 
@@ -73,9 +75,9 @@ GameSecKill/
 ├── support-service/    AiConfig · CouponSupportTools · RedisChatMemoryStore
 ├── frontend/           React · TypeScript · Vite · Tailwind
 ├── compose.yaml
-├── deploy/             init.sql · nginx.conf
+├── deploy/             nginx.conf · import-claims.sql
 ├── scripts/            start.sh
-├── perf/jmeter/        flow.jmx · verify.sql · results/
+├── perf/jmeter/        flow.jmx · verify.py · results/
 ├── specs/paid-coupon/  spec.md
 └── docs/
 ```
