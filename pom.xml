@@ -8,6 +8,7 @@
         <module>gateway-service</module>
         <module>common</module>
         <module>user-service</module>
+        <module>campaign-service</module>
         <module>backend</module>
     </modules>
 </project>

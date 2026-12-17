@@ -1,0 +1,12 @@
+package com.gameseckill.campaign.mapper;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.gameseckill.campaign.entity.SkinCampaign;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+
+/** @author 虎哥 */
+public interface SkinCampaignMapper extends BaseMapper<SkinCampaign> {
+    List<SkinCampaign> listCampaigns(@Param("gameId") long gameId);
+}

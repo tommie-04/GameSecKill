@@ -43,7 +43,7 @@ spring:
               predicates:
                 - Path=/api/user/**
             - id: catalog
-              uri: ${CAMPAIGN_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              uri: ${CAMPAIGN_URI:${BACKEND_URI:http://127.0.0.1:8092}}
               predicates:
                 - Method=GET
                 - Path=/api/skin-campaigns
