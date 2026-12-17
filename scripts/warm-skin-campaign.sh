@@ -8,7 +8,7 @@ if (( $# == 0 )); then
 fi
 
 mysql_args=(--host="${MYSQL_HOST:-127.0.0.1}" --port="${MYSQL_PORT:-3306}"
-            --user="${MYSQL_USER:-root}" --database="${MYSQL_DATABASE:-gameseckill}" --batch --skip-column-names)
+            --user="${MYSQL_USER:-root}" --database="${MYSQL_DATABASE:-coupon_db}" --batch --skip-column-names)
 redis_args=(-h "${REDIS_HOST:-127.0.0.1}" -p "${REDIS_PORT:-6379}" -n "${REDIS_DATABASE:-0}")
 
 if [[ -n "${REDIS_PASSWORD:-}" ]]; then
@@ -32,7 +32,7 @@ for campaign_id in "$@"; do
         redis.call('SET', KEYS[1], ARGV[1], 'NX')
         redis.call('HSET', KEYS[2], 'begin', ARGV[2], 'end', ARGV[3])
         return 'OK'
-    " 2 "gameseckill:stock:$campaign_id" "gameseckill:window:$campaign_id" "$stock" "$begin" "$end")
+    " 2 "gameseckill:paid:stock:$campaign_id" "gameseckill:paid:window:$campaign_id" "$stock" "$begin" "$end")
     if [[ "$warmed" != OK ]]; then
         echo "Redis warmup failed for campaign $campaign_id: $warmed" >&2
         exit 1

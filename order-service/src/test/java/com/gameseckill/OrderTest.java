@@ -36,6 +36,9 @@ class OrderTest {
         closing.join();
         assertThat(db.queryForList("SELECT topic FROM outbox WHERE reservation_id IN (?,?) ORDER BY reservation_id", String.class, id, id+1))
                 .containsExactly("order.paid", "order.closed");
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+                assertThat(db.queryForObject("SELECT COUNT(*) FROM outbox WHERE reservation_id IN (?,?) AND sent_at IS NOT NULL",
+                        Long.class, id, id+1)).isEqualTo(2));
         db.update("DELETE FROM outbox WHERE reservation_id IN (?,?)", id, id+1);
         db.update("DELETE FROM purchase_order WHERE id IN (?,?)", id, id+1);
     }
