@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "EVENTS_ENABLED=false")
 class ReservationTest {
     @Autowired Reservations reservations;
     @Autowired JdbcTemplate db;

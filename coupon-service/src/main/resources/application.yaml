@@ -30,3 +30,20 @@ spring:
 gameseckill.claim.rate-limit:
   window-seconds: ${CLAIM_RATE_WINDOW_SECONDS:10}
   requests: ${CLAIM_RATE_REQUESTS:8}
+
+spring.kafka:
+  bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+  producer:
+    acks: all
+    properties:
+      enable.idempotence: true
+      delivery.timeout.ms: 15000
+      request.timeout.ms: 10000
+      max.block.ms: 5000
+  consumer:
+    group-id: coupon-paid-v1
+    auto-offset-reset: earliest
+    enable-auto-commit: false
+  listener:
+    ack-mode: record
+    auto-startup: ${EVENTS_ENABLED:true}

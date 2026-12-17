@@ -39,6 +39,8 @@ jobs:
         run: |
           mysql -h 127.0.0.1 -u root -e "CREATE DATABASE user_db"
           mysql -h 127.0.0.1 -u root user_db < user-service/src/main/resources/schema.sql
+          mysql -h 127.0.0.1 -u root -e "CREATE DATABASE order_db"
+          mysql -h 127.0.0.1 -u root order_db < order-service/src/main/resources/schema.sql
           mysql -h 127.0.0.1 -u root -e "CREATE DATABASE coupon_db"
           mysql -h 127.0.0.1 -u root coupon_db < coupon-service/src/main/resources/schema.sql
           mysql -h 127.0.0.1 -u root -e "CREATE DATABASE campaign_db"

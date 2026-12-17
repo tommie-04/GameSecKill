@@ -1,0 +1,38 @@
+package com.gameseckill.order;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gameseckill.common.dto.Result;
+import com.gameseckill.events.TradeEvent;
+import com.gameseckill.user.auth.UserHolder;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/orders")
+public class Orders {
+    private final JdbcTemplate db;
+    private final ObjectMapper json;
+
+    @Transactional
+    @KafkaListener(topics = "coupon.reserved")
+    public void create(String payload) throws JsonProcessingException {
+        TradeEvent event = json.readValue(payload, TradeEvent.class);
+        db.update("""
+                INSERT INTO purchase_order(id,user_id,campaign_id,expires_at)
+                VALUES(?,?,?,NOW(3)+INTERVAL 15 MINUTE) ON DUPLICATE KEY UPDATE id=id
+                """, event.id(), event.user(), event.campaign());
+    }
+
+    @GetMapping
+    public Result list() {
+        return Result.ok(db.queryForList("""
+                SELECT CAST(id AS CHAR) AS id,campaign_id,amount,state,expires_at FROM purchase_order
+                WHERE user_id=? ORDER BY created_at DESC LIMIT 100
+                """, UserHolder.getUser().getId()));
+    }
+}
