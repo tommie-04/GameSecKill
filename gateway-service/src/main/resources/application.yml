@@ -27,7 +27,7 @@ spring:
             - StripPrefix=1
           routes:
             - id: coupon-claim
-              uri: ${COUPON_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              uri: ${COUPON_URI:${BACKEND_URI:http://127.0.0.1:8093}}
               predicates:
                 - Method=POST
                 - Path=/api/skin-campaigns/{campaignId}/claims
@@ -48,7 +48,7 @@ spring:
                 - Method=GET
                 - Path=/api/skin-campaigns
             - id: claim-status
-              uri: ${COUPON_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              uri: ${COUPON_URI:${BACKEND_URI:http://127.0.0.1:8093}}
               predicates:
                 - Method=GET
                 - Path=/api/coupon-claims/{claimId}
