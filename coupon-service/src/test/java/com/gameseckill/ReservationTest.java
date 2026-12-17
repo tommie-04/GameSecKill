@@ -17,6 +17,21 @@ class ReservationTest {
 
     @Autowired com.gameseckill.coupon.service.Fulfillment fulfillment;
 
+    @Autowired org.springframework.data.redis.core.StringRedisTemplate redis;
+
+    @Test
+    void repairsOrphanOnlyOnce() {
+        long id = System.currentTimeMillis();
+        String stock = "gameseckill:paid:stock:" + id;
+        redis.opsForValue().set(stock, "0");
+        redis.opsForHash().put("gameseckill:paid:owners:" + id, "42", Long.toString(id));
+        redis.opsForZSet().add("gameseckill:pending", id + ":42:" + id, 0);
+        reservations.reconcile();
+        reservations.reconcile();
+        assertEquals("1", redis.opsForValue().get(stock));
+        redis.delete(stock);
+    }
+
     @Test
     void oldCloseCannotReleaseNewOrder() throws Exception {
         long campaign = System.currentTimeMillis();

@@ -17,6 +17,26 @@ class OrderTest {
 
     @Autowired com.gameseckill.order.Settlement settlement;
 
+    @Autowired org.springframework.kafka.core.ConsumerFactory<String,String> consumers;
+
+    @Test
+    void malformedMessageReachesDeadLetterTopic() throws Exception {
+        String key = java.util.UUID.randomUUID().toString();
+        var partition = new org.apache.kafka.common.TopicPartition("coupon.reserved.DLT", 0);
+        try (var reader = consumers.createConsumer("audit-" + key, "review", "")) {
+            reader.assign(java.util.List.of(partition));
+            reader.seekToEnd(java.util.List.of(partition));
+            reader.position(partition);
+            kafka.send("coupon.reserved", 0, key, "malformed").get();
+            await().atMost(Duration.ofSeconds(30)).until(() -> {
+                for (var record : reader.poll(Duration.ofMillis(500))) {
+                    if (key.equals(record.key())) return true;
+                }
+                return false;
+            });
+        }
+    }
+
     @Test
     void replayCreatesOneOrder() throws Exception {
         long id = System.currentTimeMillis();
