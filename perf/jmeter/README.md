@@ -40,3 +40,27 @@ PLAYERS=8 LOOPS=1 API_PATH=orders ./perf/jmeter/run.sh
 |本地消息表|1.196|2.310|
 
 三个计时终点对应不同的持久化结果。端到端到账时间还包括调度、消费、用户支付和发券。此处只能用于讨论请求线程等待哪一步。
+
+## 从提交到到账
+
+隔离 Compose 启用 web、gateway、coupon、order 及中间件。通过测试会话串行模拟 10 名玩家，从抢购请求发出开始计时，每 50 ms 轮询，看到订单立即模拟支付。包含首笔冷启动，排除玩家思考时间。[逐笔采样](results/receipt.csv)。
+
+|观察终点|均值 ms|中位数 ms|最大值 ms|
+|---|---:|---:|---:|
+|拿到预占 ID|156.82|21.45|1291.5|
+|查到订单|419.14|149.60|2727.1|
+|查到已发券|569.30|299.45|3020.6|
+
+10/10 到账。103 活动剩余 30，预占 0，已发 10，合计 40。两库待发消息 0，状态冲突和重复券均为 0。样本量仅适合验证链路。
+
+## 限流对照
+
+固定同一来源、玩家、活动、时间点，执行 Gateway 依赖中的令牌桶脚本及业务窗口脚本。每组独立 Redis Key。40 次请求无限流放行 40，单级放行 20，二级放行 8。对应拒绝率 0%、50%、80%。该实验只比较限流决策，不含 HTTP 和库存校验。
+
+从仓库根目录执行。第一条需要已构建网关和独立 Redis，第二条会在测试 Compose 活动 103 消耗 10 张券，第三条对账。
+
+```sh
+REDIS_PORT=6379 bash perf/jmeter/limits.sh
+python3 perf/jmeter/receipt.py
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot' < perf/jmeter/verify.sql
+```
