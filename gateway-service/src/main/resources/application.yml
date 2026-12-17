@@ -52,6 +52,10 @@ spring:
               predicates:
                 - Method=GET
                 - Path=/api/coupon-claims/{claimId}
+            - id: coupons
+              uri: ${COUPON_URI:http://127.0.0.1:8093}
+              predicates:
+                - Path=/api/coupons,/api/coupons/**
             - id: orders
               uri: ${ORDER_URI:http://127.0.0.1:8094}
               predicates:

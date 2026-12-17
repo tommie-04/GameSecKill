@@ -17,6 +17,12 @@ import org.springframework.web.bind.annotation.*;
 public class Orders {
     private final JdbcTemplate db;
     private final ObjectMapper json;
+    private final Settlement settlement;
+
+    @PostMapping("/{id}/pay")
+    public Result pay(@PathVariable long id) {
+        return settlement.pay(id, UserHolder.getUser().getId()) ? Result.ok() : Result.fail("订单已过期或不存在");
+    }
 
     @Transactional
     @KafkaListener(topics = "coupon.reserved")

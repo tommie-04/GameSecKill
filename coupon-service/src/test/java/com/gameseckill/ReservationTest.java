@@ -15,6 +15,29 @@ class ReservationTest {
     @Autowired Reservations reservations;
     @Autowired JdbcTemplate db;
 
+    @Autowired com.gameseckill.coupon.service.Fulfillment fulfillment;
+
+    @Test
+    void oldCloseCannotReleaseNewOrder() throws Exception {
+        long campaign = System.currentTimeMillis();
+        db.update("insert into campaign_stock values(?,1,now()-interval 1 minute,now()+interval 1 day)", campaign);
+        reservations.warm();
+        String first = (String) reservations.reserve(campaign, 42).getData();
+        String closed = "{\"id\":" + first + ",\"user\":42,\"campaign\":" + campaign + "}";
+        fulfillment.close(closed);
+        String second = (String) reservations.reserve(campaign, 42).getData();
+        fulfillment.close(closed);
+        assertEquals("已有有效订单", reservations.reserve(campaign, 42).getErrorMsg());
+        fulfillment.issue(closed.replace(first, second));
+        fulfillment.issue(closed.replace(first, second));
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM coupon_claim WHERE campaign_id=?", Integer.class, campaign));
+        assertEquals(0, db.queryForObject("SELECT stock FROM campaign_stock WHERE campaign_id=?", Integer.class, campaign));
+        db.update("DELETE FROM coupon_claim WHERE campaign_id=?", campaign);
+        db.update("DELETE FROM outbox WHERE campaign_id=?", campaign);
+        db.update("DELETE FROM reservation WHERE campaign_id=?", campaign);
+        db.update("DELETE FROM campaign_stock WHERE campaign_id=?", campaign);
+    }
+
     @Test
     void onlyOneBuyerCanClaimTheLastUnit() {
         long campaign = System.currentTimeMillis();
