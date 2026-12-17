@@ -1,0 +1,126 @@
+name: gameseckill
+x-env: &env
+  MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local-demo}
+  REDIS_HOST: redis
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  NACOS_ENABLED: "true"
+  NACOS_SERVER_ADDR: nacos:8848
+  JAVA_TOOL_OPTIONS: -Xms48m -Xmx192m -XX:TieredStopAtLevel=1 -XX:ActiveProcessorCount=2 -Duser.timezone=UTC
+x-java: &java
+  restart: "on-failure:3"
+  image: eclipse-temurin:17-jre
+  command: java -jar /app.jar
+  depends_on:
+    mysql: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    nacos: {condition: service_healthy}
+    kafka: {condition: service_healthy}
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-local-demo}
+      MYSQL_ROOT_HOST: "%"
+    volumes:
+      - mysql:/var/lib/mysql
+      - ./deploy/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ./user-service/src/main/resources/schema.sql:/schema/user.sql:ro
+      - ./campaign-service/src/main/resources/schema.sql:/schema/campaign.sql:ro
+      - ./campaign-service/src/main/resources/demo.sql:/schema/campaign-demo.sql:ro
+      - ./coupon-service/src/main/resources/schema.sql:/schema/coupon.sql:ro
+      - ./coupon-service/src/main/resources/demo.sql:/schema/coupon-demo.sql:ro
+      - ./order-service/src/main/resources/schema.sql:/schema/order.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL","mysqladmin ping -h127.0.0.1 --silent"]
+      interval: 5s
+      retries: 30
+  redis:
+    image: redis:7
+    command: redis-server --appendonly yes
+    volumes: ["redis:/data"]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      retries: 15
+  nacos:
+    image: nacos/nacos-server:v2.5.1
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      JVM_XMS: 128m
+      JVM_XMX: 256m
+    healthcheck:
+      test: ["CMD-SHELL","curl -fsS localhost:8848/nacos/v1/console/health/readiness"]
+      interval: 5s
+      retries: 40
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx256m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["brokerdata:/var/lib/kafka/data"]
+    healthcheck:
+      test: ["CMD-SHELL","/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      start_period: 30s
+      start_interval: 5s
+      interval: 60s
+      retries: 10
+  gateway:
+    <<: *java
+    environment:
+      <<: *env
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_PROFILES_ACTIVE: discovery
+    volumes: ["./gateway-service/target/gateway-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
+  web:
+    image: nginx:alpine
+    depends_on: [gateway]
+    ports: ["127.0.0.1:${WEB_PORT:-8080}:80"]
+    volumes:
+      - ./frontend/dist:/usr/share/nginx/html:ro
+      - ./deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+  user:
+    <<: *java
+    volumes: ["./user-service/target/user-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
+    environment:
+      <<: *env
+      MYSQL_URL: jdbc:mysql://mysql:3306/user_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
+      LOGGING_LEVEL_COM_GAMESECKILL_USER_SERVICE_IMPL: DEBUG
+  campaign:
+    <<: *java
+    volumes: ["./campaign-service/target/campaign-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
+    environment:
+      <<: *env
+      MYSQL_URL: jdbc:mysql://mysql:3306/campaign_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
+      GAMESECKILL_CACHE_SKINCAMPAIGNLIST_MODE: ${CACHE_MODE:-caffeine}
+  coupon:
+    <<: *java
+    volumes: ["./coupon-service/target/coupon-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
+    environment:
+      <<: *env
+      MYSQL_URL: jdbc:mysql://mysql:3306/coupon_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
+  order:
+    <<: *java
+    volumes: ["./order-service/target/order-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
+    environment:
+      <<: *env
+      MYSQL_URL: jdbc:mysql://mysql:3306/order_db?useSSL=false&serverTimezone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true
+  support:
+    <<: *java
+    volumes: ["./support-service/target/support-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
+    environment:
+      <<: *env
+      SPRING_PROFILES_ACTIVE: ${AI_API_KEY:+consultant-local}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL_NAME: ${AI_MODEL_NAME:-deepseek-chat}
+volumes:
+  mysql:
+  redis:
+  brokerdata:

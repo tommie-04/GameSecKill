@@ -1,5 +1,30 @@
-# JMeter
+# GameSecKill 本地测试记录
 
-plans/ 放 JMX，fixtures/ 放合成账号与库存参数。记录测试环境、QPS、P95/P99、到账延迟、Kafka lag、库存与重复记录。先测基线，再用同负载比较 Gateway 和缓存策略。
+2026-12-16，macOS，Docker Desktop 3.825 GiB，JDK 17，JMeter 5.6.3 与服务同机。入口经过 Nginx 和 Gateway。独立活动查询时保留 MySQL、Nacos、Kafka、Redis、网关、活动服务及 Nginx。切换模式后先请求目录确认已就绪。每组 4 线程，1 秒启动，25 次循环，3 条活动。吞吐按首个样本起点至最后样本结束计算，P99 取升序第 99 个样本。
 
-Keep JMX plans and synthetic fixtures here. Record the environment, latency, throughput and reconciliation for each comparable run.
+|查询模式|成功|请求/秒|平均 ms|P99 ms|
+|---|---:|---:|---:|---:|
+|MySQL|100/100|109.6|8.66|38|
+|Redis|100/100|125.2|5.41|16|
+|Caffeine + Redis|100/100|112.2|5.12|43|
+
+短测受线程启动、连接建立及同机资源竞争影响。二级缓存平均延迟最低，尾延迟最高。吞吐上限及稳定收益尚无结论。前一次全服务探索性测试出现超时和 503，循环超出预期后人工停止。上表采用修正后的固定样本。
+
+## 复现
+
+从仓库根目录执行，确保 jmeter 在 PATH 中。每轮等待活动 API 成功。可将 CACHE_MODE 改为 redis 或 caffeine。
+
+```sh
+CACHE_MODE=mysql docker compose up -d --no-deps --force-recreate campaign
+PLAYERS=4 LOOPS=25 ./perf/jmeter/run.sh
+docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot' < perf/jmeter/verify.sql
+```
+
+抢购实测使用隔离环境中 8 个不同 Redis 测试会话，单一来源，1 秒启动，每人请求一次。将 SESSION_PREFIX 设为测试令牌的共同前缀，编号从 1 开始。仅在演示库使用，操作会预占真实测试库存。
+
+```sh
+PLAYERS=8 LOOPS=1 METHOD=POST API_PATH=skin-campaigns/103/claims ./perf/jmeter/run.sh
+PLAYERS=8 LOOPS=1 API_PATH=orders ./perf/jmeter/run.sh
+```
+
+8/8 受理，平均 211.38 ms，最大 527 ms。订单列表 8/8 查询成功，另经 SQL 确认 8 笔待支付。活动 103 初始 40，剩余 32。将这 8 条测试订单的到期时间调至过去，定时扫描和异步释放后 MySQL 和 Redis 均为 40。另两次完整流程各发放并核销 1 张，活动 101、102 分别余 49、29。对账无重复券、无状态冲突、无未发送事件。8 个样本只验证功能。同步、直接投递和消息表三组对照，以及持续饱和压测需独立采样。

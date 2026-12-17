@@ -47,3 +47,10 @@ jobs:
           mysql -h 127.0.0.1 -u root campaign_db < campaign-service/src/main/resources/schema.sql
       - name: Test and package
         run: mvn -B clean verify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build storefront
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build

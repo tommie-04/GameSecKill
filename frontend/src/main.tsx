@@ -42,7 +42,13 @@ function App() {
 
   function error(e:Error) {
     setNotice(e.message)
-    if (e.message === '请先登录') setModal('登录')
+    if (e.message === '请先登录') {
+      setOrders([])
+      setPending('')
+      setAnswer('')
+      setTab(0)
+      setModal('登录')
+    }
   }
   async function act(task:()=>Promise<void>) {
     setBusy(true)
@@ -69,9 +75,17 @@ function App() {
       setOrders(items)
       if (items.some(item=>item.id===pending)) setPending('')
     }
-    refresh().catch(error)
-    const timer = setInterval(()=>refresh().catch(error),2500)
-    return ()=>{ active=false; clearInterval(timer) }
+    let timer:number
+    async function poll() {
+      try {
+        await refresh()
+      } catch (err) {
+        if (active) error(err as Error)
+      }
+      if (active && pending) timer = window.setTimeout(poll, 2500)
+    }
+    poll()
+    return ()=>{ active=false; clearTimeout(timer) }
   },[tab,pending,modal])
 
   function navigate(index:number) {
@@ -102,7 +116,7 @@ function App() {
       <strong><Zap fill="currentColor"/>GameSecKill</strong>
       <nav>{tabs.map((t,i)=><button className={tab===i?'on':''} key={t} onClick={()=>navigate(i)}>{t}</button>)}</nav>
       <button className="outlineBtn" onClick={()=>account()?act(async()=>{
-        await api('/user/logout',{}); localStorage.removeItem('session'); setPending(''); setAnswer(''); setQuestion(''); navigate(0)
+        await api('/user/logout',{}); localStorage.removeItem('session'); setPending(''); setAnswer(''); setQuestion(''); navigate(0); setNotice('已退出登录')
       }):setModal('登录')}>{account()?'退出登录':'登录'}</button>
     </div></header>
     <main className="wrap">
