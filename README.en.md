@@ -9,9 +9,9 @@
 
 Browse limited-time promotions, claim coupons while supplies last, check issuance status, and ask the support assistant for help.
 
-**Core stack** · Java 17 · Spring Boot · MySQL · Redis + Lua · Kafka · Caffeine
+**Core stack** · Java 17 · Spring Boot · Spring Cloud Gateway · MySQL · Redis + Lua · Kafka · Caffeine
 
-**Assistant and roadmap** · LangChain4j + DeepSeek (optional) · Spring Cloud Gateway, JMeter, React + TypeScript (planned)
+**Assistant and roadmap** · LangChain4j + DeepSeek (optional) · JMeter, React + TypeScript (planned)
 
 [![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
 
@@ -31,7 +31,7 @@ Browse limited-time promotions, claim coupons while supplies last, check issuanc
 ```mermaid
 flowchart LR
     B["Player"] --> N["Nginx"]
-    N --> S["Spring Boot API"]
+    N --> G["Spring Cloud Gateway"] --> S["Spring Boot API"]
     S --> C["Campaign catalog · Caffeine / Redis"]
     C --> D[("MySQL")]
     S --> R["Redis Lua · Claim admission"]
@@ -48,8 +48,8 @@ Use JDK 17, Maven, MySQL, Redis, Kafka, and Nginx. Initialize a new local demons
 
 ```bash
 mysql -u root -p -e "CREATE DATABASE gameseckill CHARACTER SET utf8mb4;"
-mysql -u root -p gameseckill < src/main/resources/db/schema.sql
-mysql -u root -p gameseckill < src/main/resources/db/skin-campaign-demo.sql
+mysql -u root -p gameseckill < backend/src/main/resources/db/schema.sql
+mysql -u root -p gameseckill < backend/src/main/resources/db/skin-campaign-demo.sql
 
 kafka-topics.sh --bootstrap-server 127.0.0.1:9092 --create --if-not-exists \
   --topic skin-coupon-claims --partitions 3 --replication-factor 1
@@ -66,12 +66,17 @@ export APP_LOG_LEVEL=debug
 
 ./scripts/warm-skin-campaign.sh 101 102 103
 mvn -DskipTests package
-java -jar target/gameseckill-0.0.1-SNAPSHOT.jar
+java -jar backend/target/gameseckill-0.0.1-SNAPSHOT.jar
 ```
 
-Set `REDIS_PASSWORD` to an empty string for a local Redis instance without a password. By default, the API listens on `:8081`, Redis uses DB 0, and the catalog uses direct MySQL reads unless you select another mode. Local sign-in codes appear in the DEBUG log. See [application settings](src/main/resources/application.yaml).
+Set `REDIS_PASSWORD` to an empty string for a local Redis instance without a password. By default, the API listens on `:8081`, Redis uses DB 0, and the catalog uses direct MySQL reads unless you select another mode. Local sign-in codes appear in the DEBUG log. See [application settings](backend/src/main/resources/application.yaml).
 
-Start Nginx from a second terminal at the repository root, then visit the [local storefront](http://127.0.0.1:8080/).
+Start [Gateway](gateway-service/) from the repository root with the same Redis settings as the backend. Start Nginx in another terminal, then visit the [local storefront](http://127.0.0.1:8080/).
+
+```bash
+mvn -f gateway-service/pom.xml verify
+java -jar gateway-service/target/gateway-service-0.0.1-SNAPSHOT.jar
+```
 
 ```bash
 mkdir -p frontend/logs
@@ -82,7 +87,6 @@ For the optional assistant, start the API with `SPRING_PROFILES_ACTIVE=consultan
 
 ## Roadmap
 
-- **Gateway and two-stage rate limiting.** Plan a separate Spring Cloud Gateway for API routing and source-based token buckets. Add a Redis sliding window per player and campaign in the business service.
 - **JMeter.** Compare three cache modes and verify HTTP acceptance, asynchronous issuance, inventory, and duplicates under load. Compare the same workload before and after Gateway.
 - **React + TypeScript.** Build a responsive campaign, sign-in, and claim-status frontend and serve it through Nginx.
 
@@ -94,4 +98,4 @@ Based on the [Heima Redis course](https://www.bilibili.com/video/BV1cr4y1671t), 
 
 ## Implementation sequence
 
-[Standalone Gateway](gateway/) → Kafka-backed issuance → Caffeine and Redis → DeepSeek tool calls → [JMeter reconciliation](perf/jmeter/). See the [implementation and interview roadmap](docs/interview-roadmap.md) for the acceptance criteria.
+[Standalone Gateway](gateway-service/) → Kafka-backed issuance → Caffeine and Redis → DeepSeek tool calls → [JMeter reconciliation](perf/jmeter/). See the [implementation and interview roadmap](docs/interview-roadmap.md) for the acceptance criteria.

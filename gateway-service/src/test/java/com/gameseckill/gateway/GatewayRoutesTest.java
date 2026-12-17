@@ -1,0 +1,98 @@
+package com.gameseckill.gateway;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
+import reactor.netty.DisposableServer;
+import reactor.netty.http.server.HttpServer;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT;
+
+@SpringBootTest(webEnvironment = RANDOM_PORT)
+class GatewayRoutesTest {
+    static final Sinks.One<String> lastChunk = Sinks.one();
+    static final DisposableServer backend = HttpServer.create().host("127.0.0.1").port(0)
+            .handle((req, res) -> {
+                if (req.uri().equals("/support/chat")) {
+                    return res.sendGroups(Flux.just(Mono.just(res.alloc().buffer().writeByte('A')),
+                            lastChunk.asMono().map(s -> res.alloc().buffer().writeByte('B'))));
+                }
+                String echo = req.method() + " " + req.uri() + " " + req.requestHeaders().get("Authorization");
+                return res.sendString(req.receive().aggregate().asString().defaultIfEmpty("").map(body -> echo + body));
+            }).bindNow();
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        registry.add("BACKEND_URI", () -> "http://127.0.0.1:" + backend.port());
+        registry.add("GATEWAY_CLAIM_RATE", () -> 1);
+        registry.add("GATEWAY_CLAIM_BURST", () -> 60);
+        registry.add("GATEWAY_CLAIM_COST", () -> 60);
+    }
+
+    @AfterAll
+    static void stopBackend() {
+        backend.disposeNow();
+    }
+
+    @LocalServerPort int port;
+    final HttpClient client = HttpClient.newHttpClient();
+
+    HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .timeout(Duration.ofSeconds(5)).header("Authorization", "demo");
+    }
+
+    HttpResponse<String> send(HttpRequest.Builder builder) throws Exception {
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void forwardsOnlyMappedPathsWithBodyQueryAndToken() throws Exception {
+        assertEquals("POST /user/login demo{}", send(request("/api/user/login")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"))).body());
+        assertEquals("GET /skin-campaigns?gameId=1 demo", send(request("/api/skin-campaigns?gameId=1")).body());
+        assertEquals("GET /coupon-claims/42 demo", send(request("/api/coupon-claims/42")).body());
+        assertEquals(404, send(request("/api/internal")).statusCode());
+        assertEquals(404, send(request("/api/skin-campaigns/101/claims")).statusCode());
+    }
+
+    @Test
+    void sharesOneBucketAcrossCampaignsButNotSourcesOrReads() throws Exception {
+        String source = UUID.randomUUID().toString();
+        assertEquals("POST /skin-campaigns/101/claims demo", send(claim(source, 101)).body());
+        assertEquals(429, send(claim(source, 102)).statusCode());
+        assertEquals(200, send(claim(source + "-other", 101)).statusCode());
+        assertEquals(200, send(request("/api/skin-campaigns").header("X-Real-IP", source)).statusCode());
+    }
+
+    HttpRequest.Builder claim(String ip, int id) {
+        return request("/api/skin-campaigns/" + id + "/claims")
+                .header("X-Real-IP", ip).POST(HttpRequest.BodyPublishers.noBody());
+    }
+
+    @Test
+    @org.junit.jupiter.api.Timeout(10)
+    void streamsBeforeUpstreamCompletes() throws Exception {
+        var response = client.send(request("/api/support/chat").POST(HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofInputStream());
+        try (var body = response.body()) {
+            assertEquals('A', body.read());
+            lastChunk.tryEmitValue("finish");
+            assertEquals('B', body.read());
+        }
+    }
+}

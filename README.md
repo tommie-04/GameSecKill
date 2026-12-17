@@ -7,9 +7,9 @@
 
 **项目简介：** 游戏商城皮肤优惠券秒杀平台，提供限时活动查询、限量抢券、到账查询和智能客服。
 
-**核心技术栈：** Java 17 · Spring Boot · MySQL · Redis + Lua · Kafka · Caffeine
+**核心技术栈：** Java 17 · Spring Boot · Spring Cloud Gateway · MySQL · Redis + Lua · Kafka · Caffeine
 
-**客服与规划：** LangChain4j + DeepSeek（可选客服） · Spring Cloud Gateway、JMeter、React + TypeScript（规划）
+**客服与规划：** LangChain4j + DeepSeek（可选客服） · JMeter、React + TypeScript（规划）
 
 [![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
 
@@ -29,7 +29,7 @@
 ```mermaid
 flowchart LR
     B["玩家"] --> N["Nginx"]
-    N --> S["Spring Boot API"]
+    N --> G["Spring Cloud Gateway"] --> S["Spring Boot API"]
     S --> C["活动查询 · Caffeine / Redis"]
     C --> D[("MySQL")]
     S --> R["Redis Lua · 抢券预校验"]
@@ -46,8 +46,8 @@ flowchart LR
 
 ```bash
 mysql -u root -p -e "CREATE DATABASE gameseckill CHARACTER SET utf8mb4;"
-mysql -u root -p gameseckill < src/main/resources/db/schema.sql
-mysql -u root -p gameseckill < src/main/resources/db/skin-campaign-demo.sql
+mysql -u root -p gameseckill < backend/src/main/resources/db/schema.sql
+mysql -u root -p gameseckill < backend/src/main/resources/db/skin-campaign-demo.sql
 
 kafka-topics.sh --bootstrap-server 127.0.0.1:9092 --create --if-not-exists \
   --topic skin-coupon-claims --partitions 3 --replication-factor 1
@@ -64,12 +64,17 @@ export APP_LOG_LEVEL=debug
 
 ./scripts/warm-skin-campaign.sh 101 102 103
 mvn -DskipTests package
-java -jar target/gameseckill-0.0.1-SNAPSHOT.jar
+java -jar backend/target/gameseckill-0.0.1-SNAPSHOT.jar
 ```
 
-本机 Redis 无密码时，将 `REDIS_PASSWORD` 设为空。后端默认监听 `:8081`，Redis 使用 DB 0，活动目录默认直读 MySQL。演示验证码见本地 DEBUG 日志。[完整应用配置](src/main/resources/application.yaml)
+本机 Redis 无密码时，将 `REDIS_PASSWORD` 设为空。后端默认监听 `:8081`，Redis 使用 DB 0，活动目录默认直读 MySQL。演示验证码见本地 DEBUG 日志。[完整应用配置](backend/src/main/resources/application.yaml)
 
-在仓库根目录另开终端启动 Nginx，打开[本地商城](http://127.0.0.1:8080/)。
+在仓库根目录另开终端，使用与后端相同的 Redis 环境变量启动 [Gateway](gateway-service/)。再开一个终端启动 Nginx，打开[本地商城](http://127.0.0.1:8080/)。
+
+```bash
+mvn -f gateway-service/pom.xml verify
+java -jar gateway-service/target/gateway-service-0.0.1-SNAPSHOT.jar
+```
 
 ```bash
 mkdir -p frontend/logs
@@ -80,8 +85,7 @@ nginx -p "$PWD/frontend/" -c conf/nginx.conf
 
 ## 后续规划
 
-- **网关与二级限流。** 独立部署 Spring Cloud Gateway，统一路由并按来源做令牌桶限流。业务层按玩家和活动做 Redis 滑动窗口限流。
-- **JMeter。** 对比三档缓存模式，测 HTTP 受理、异步到账、库存及重复记录。接入网关后重复同一负载。
+- **JMeter。** 对比三档缓存模式，测 HTTP 受理、异步到账、库存及重复记录。对照直连后端和经网关的结果。
 - **React + TypeScript。** 实现自适应的活动目录、登录和到账查询页面，经 Nginx 发布。
 
 进一步阅读[架构与目录](docs/architecture.md)和[学习与面试路线](docs/learning-guide.md)。
@@ -92,4 +96,4 @@ nginx -p "$PWD/frontend/" -c conf/nginx.conf
 
 ## 实施顺序
 
-[Gateway 计划](gateway/) → Kafka 异步发券 → Caffeine + Redis → DeepSeek 工具调用 → [JMeter 对账压测](perf/jmeter/)。每阶段的验收、八股和追问钩子见[学习路线](docs/interview-roadmap.md)。
+[Gateway 实现](gateway-service/) → Kafka 异步发券 → Caffeine + Redis → DeepSeek 工具调用 → [JMeter 对账压测](perf/jmeter/)。每阶段的验收、八股和追问钩子见[学习路线](docs/interview-roadmap.md)。

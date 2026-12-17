@@ -34,7 +34,7 @@
 
 ## 3. Gateway 统一路由与二级限流
 
-后端已按登录玩家和活动使用 Redis 滑动窗口限速。计划在 Nginx 和 Spring Boot 之间加入 Gateway，按来源和路由用令牌桶限速。口述时沿着一次请求走完，说明进入后端后何时由 Lua 判定库存与一人一券。[目标架构](architecture.md#网关与前端规划)
+后端已按登录玩家和活动使用 Redis 滑动窗口限速。[Gateway](../gateway-service/) 位于 Nginx 和 Spring Boot 之间，对抢券路由按来源 IP 使用令牌桶限速。口述时沿着一次请求走完，说明进入后端后何时由 Lua 判定库存与一人一券。[目标架构](architecture.md#网关与前端规划)
 
 ## 4. JMeter 与全链路验证
 

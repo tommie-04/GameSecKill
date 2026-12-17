@@ -56,6 +56,9 @@ async function request(path, { method = "GET", body, stream = false } = {}) {
     clearSession();
     throw new Error("登录已失效，请重新登录。");
   }
+  if (response.status === 429 && !response.headers.get("Content-Type")?.includes("application/json")) {
+    throw new Error("当前网络抢券请求过多，请稍后重试。");
+  }
   if (stream && response.ok) return response;
   if (stream && response.status === 404) throw new Error("智能客服当前未启用。");
   if (!response.headers.get("Content-Type")?.includes("application/json")) {

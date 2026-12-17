@@ -1,0 +1,9 @@
+spring:
+  cloud:
+    nacos:
+      discovery:
+        enabled: true
+USER_URI: lb://user-service
+CAMPAIGN_URI: lb://campaign-service
+COUPON_URI: lb://coupon-service
+SUPPORT_URI: lb://support-service

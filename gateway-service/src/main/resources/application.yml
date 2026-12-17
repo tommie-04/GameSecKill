@@ -1,0 +1,59 @@
+server:
+  address: 127.0.0.1
+  port: ${GATEWAY_PORT:8082}
+  forward-headers-strategy: none
+
+spring:
+  application:
+    name: gateway-service
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE:0}
+      password: "${REDIS_PASSWORD:}"
+  cloud:
+    loadbalancer:
+      cache:
+        enabled: false
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+    gateway:
+      server:
+        webflux:
+          default-filters:
+            - StripPrefix=1
+          routes:
+            - id: coupon-claim
+              uri: ${COUPON_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              predicates:
+                - Method=POST
+                - Path=/api/skin-campaigns/{campaignId}/claims
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@sourceIp}"
+                    redis-rate-limiter.replenishRate: ${GATEWAY_CLAIM_RATE:5}
+                    redis-rate-limiter.burstCapacity: ${GATEWAY_CLAIM_BURST:20}
+                    redis-rate-limiter.requestedTokens: ${GATEWAY_CLAIM_COST:1}
+            - id: user
+              uri: ${USER_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              predicates:
+                - Path=/api/user/**
+            - id: catalog
+              uri: ${CAMPAIGN_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              predicates:
+                - Method=GET
+                - Path=/api/skin-campaigns
+            - id: claim-status
+              uri: ${COUPON_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              predicates:
+                - Method=GET
+                - Path=/api/coupon-claims/{claimId}
+            - id: support
+              uri: ${SUPPORT_URI:${BACKEND_URI:http://127.0.0.1:8081}}
+              predicates:
+                - Method=POST
+                - Path=/api/support/chat

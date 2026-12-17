@@ -38,7 +38,7 @@ jobs:
           MYSQL_PWD: ci-local
         run: |
           for script in schema skin-campaign-demo; do
-            mysql -h 127.0.0.1 -u root gameseckill < "src/main/resources/db/$script.sql"
+            mysql -h 127.0.0.1 -u root gameseckill < "backend/src/main/resources/db/$script.sql"
           done
           docker exec "${{ job.services.kafka.id }}" /opt/kafka/bin/kafka-topics.sh \
             --bootstrap-server localhost:9092 --create --if-not-exists \
