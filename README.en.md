@@ -5,97 +5,81 @@
 [![中文](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-1d624b)](README.md)
 [![English](https://img.shields.io/badge/README-English-2563eb)](README.en.md)
 
-**Game marketplace flash sales for skin coupons**
+### Flash sales for game skin vouchers
 
-Browse limited-time promotions, claim coupons while supplies last, check issuance status, and ask the support assistant for help.
-
-**Core stack** · Java 17 · Spring Boot · Spring Cloud Gateway · MySQL · Redis + Lua · Kafka · Caffeine
-
-**Assistant and roadmap** · LangChain4j + DeepSeek (optional) · JMeter, React + TypeScript (planned)
+Reserve a ¥100 skin voucher for ¥9.90. Pay within 15 minutes to receive it or let the reservation expire and return to inventory.
 
 [![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
+![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-DeepSeek-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
 
-[Architecture](docs/architecture.en.md) · [Quick start](#quick-start) · [JMeter test plan](docs/architecture.en.md#jmeter-load-test-plan)
+[Architecture](docs/architecture.en.md) · [Spec](specs/paid-coupon/spec.md) · [JMeter](perf/jmeter/README.md) · [Interview guide (Chinese)](docs/interview-roadmap.md)
 
 </div>
 
-## How it works
-
-| Feature | Implementation |
-| --- | --- |
-| Campaign catalog | Browse eligible game skins, discounts, and promotion dates. Caffeine and Redis cache popular campaigns, with MySQL as the source of record. |
-| Limited coupon claims | Redis Lua checks the campaign window, available coupons, and one-claim-per-player rule in one operation. Kafka carries accepted claims to an asynchronous consumer. |
-| Issuance status | The consumer inserts the player coupon and decrements durable stock in one MySQL transaction. Players can look up their own claim using the ID returned by the API. |
-| Support assistant | The optional local LangChain4j + DeepSeek integration uses read-only functions to answer questions about campaigns, eligible skins, and the signed-in player's claim. Redis stores a short chat history. |
+## Runtime architecture
 
 ```mermaid
-flowchart LR
-    B["Player"] --> N["Nginx"]
-    N --> G["Spring Cloud Gateway"] --> S["Spring Boot API"]
-    S --> C["Campaign catalog · Caffeine / Redis"]
-    C --> D[("MySQL")]
-    S --> R["Redis Lua · Claim admission"]
-    R --> K["Kafka · Async issuance"]
-    K --> D
-    S --> Q["Check the player's claim"]
-    Q --> D
-    S --> A["Optional assistant · LangChain4j / DeepSeek"]
+flowchart TD
+  UI[React + TypeScript] --> N[Nginx] --> G[Gateway]
+  G -.-> D[Nacos + LoadBalancer]
+  G --> U[user-service]
+  G --> A[campaign-service]
+  G --> C[coupon-service]
+  G --> O[order-service]
+  G --> S[support-service]
+  G --> R[(Redis)]
+  U --> R
+  A --> L[Caffeine] --> R
+  C --> R
+  C -->|coupon.reserved| K[Kafka] --> O
+  O -->|order.paid / order.closed| K --> C
+  S --> AI[DeepSeek]
+  S --> R
+  S -. OpenFeign .-> A
+  S -. OpenFeign .-> O
+  S -. OpenFeign .-> C
+  U --> UD[(user_db)]
+  A --> AD[(campaign_db)]
+  C --> CD[(coupon_db)]
+  O --> OD[(order_db)]
 ```
+
+Gateway limits requests per source. A Redis sliding window limits each player per campaign. After Lua admission, one MySQL transaction decrements stock, records the reservation and stores the outgoing event. The API returns a string ID shared by the reservation, order and voucher.
 
 ## Quick start
 
-Use JDK 17, Maven, MySQL, Redis, Kafka, and Nginx. Initialize a new local demonstration database.
+Install JDK 17, Maven, Node.js 22, npm and Docker Compose v2.20.2+. Run from the repository root.
 
-```bash
-mysql -u root -p -e "CREATE DATABASE gameseckill CHARACTER SET utf8mb4;"
-mysql -u root -p gameseckill < backend/src/main/resources/db/schema.sql
-mysql -u root -p gameseckill < backend/src/main/resources/db/skin-campaign-demo.sql
-
-kafka-topics.sh --bootstrap-server 127.0.0.1:9092 --create --if-not-exists \
-  --topic skin-coupon-claims --partitions 3 --replication-factor 1
+```sh
+./scripts/start.sh
+docker compose logs -f user
 ```
 
-Set the local MySQL and Redis credentials, warm Redis inventory, and start the API.
+Open the [storefront](http://127.0.0.1:8080), enter an 11-digit test phone number starting with 138 and request a code. Read it from the user service log. Reserve a voucher, open orders, simulate payment and redeem from the wallet. Override the port with `WEB_PORT=18080 ./scripts/start.sh`.
 
-```bash
-export MYSQL_USER=root
-export MYSQL_PASSWORD='your-local-mysql-password'
-export REDIS_PASSWORD='your-local-redis-password'
-export SKIN_CAMPAIGN_CACHE_MODE=caffeine
-export APP_LOG_LEVEL=debug
+Set `AI_API_KEY` before startup to enable optional support. Override the model with `AI_MODEL_NAME`. Memory is scoped to the player and conversation. Schema and fixtures load on first startup. Use `docker compose stop` to retain data.
 
-./scripts/warm-skin-campaign.sh 101 102 103
-mvn -DskipTests package
-java -jar backend/target/gameseckill-0.0.1-SNAPSHOT.jar
+## Repository layout
+
+```text
+GameSecKill/
+├── pom.xml
+├── gateway-service/    GatewayApplication · SessionFilter
+├── common/             Result · UserSessionStore · TradeEvent · Outbox
+├── user-service/       UserController · UserServiceImpl
+├── campaign-service/   SkinCampaignCatalogCache · CatalogEvents
+├── coupon-service/     Reservations · Fulfillment · resources/lua/
+├── order-service/      Orders · Settlement
+├── support-service/    AiConfig · CouponSupportTools · RedisChatMemoryStore
+├── frontend/           React · TypeScript · Vite · Tailwind
+├── compose.yaml
+├── deploy/             init.sql · nginx.conf
+├── scripts/            start.sh
+├── perf/jmeter/        flow.jmx · verify.sql · results/
+├── specs/paid-coupon/  spec.md
+└── docs/
 ```
 
-Set `REDIS_PASSWORD` to an empty string for a local Redis instance without a password. By default, the API listens on `:8081`, Redis uses DB 0, and the catalog uses direct MySQL reads unless you select another mode. Local sign-in codes appear in the DEBUG log. See [application settings](backend/src/main/resources/application.yaml).
+## Verification
 
-Start [Gateway](gateway-service/) from the repository root with the same Redis settings as the backend. Start Nginx in another terminal, then visit the [local storefront](http://127.0.0.1:8080/).
-
-```bash
-mvn -f gateway-service/pom.xml verify
-java -jar gateway-service/target/gateway-service-0.0.1-SNAPSHOT.jar
-```
-
-```bash
-mkdir -p frontend/logs
-nginx -p "$PWD/frontend/" -c conf/nginx.conf
-```
-
-For the optional assistant, start the API with `SPRING_PROFILES_ACTIVE=consultant-local` and set `AI_API_KEY` to a DeepSeek key. For backend tests, initialize an isolated database, Redis instance, and Kafka topic, then run `mvn clean verify`.
-
-## Roadmap
-
-- **JMeter.** Compare three cache modes and verify HTTP acceptance, asynchronous issuance, inventory, and duplicates under load. Compare the same workload before and after Gateway.
-- **React + TypeScript.** Build a responsive campaign, sign-in, and claim-status frontend and serve it through Nginx.
-
-See the [architecture and directory map](docs/architecture.en.md) and the [learning guide in Chinese](docs/learning-guide.md).
-
-## Credits
-
-Based on the [Heima Redis course](https://www.bilibili.com/video/BV1cr4y1671t), its [base code](https://github.com/cs001020/hmdp), and the [extended study materials](https://www.yuque.com/kdoxioc/qp0wtr/zvp8tfp6sunsglpt).
-
-## Implementation sequence
-
-[Standalone Gateway](gateway-service/) → Kafka-backed issuance → Caffeine and Redis → DeepSeek tool calls → [JMeter reconciliation](perf/jmeter/). See the [implementation and interview roadmap](docs/interview-roadmap.md) for the acceptance criteria.
+Integration tests require isolated databases, Redis and Kafka. See [CI setup](.github/workflows/build.yml). Set `NACOS_SERVER_ADDR` to include the two-instance discovery test. The [measurement report](perf/jmeter/README.md) includes sample sizes, failures and raw data.
