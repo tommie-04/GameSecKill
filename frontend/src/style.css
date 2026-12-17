@@ -1,0 +1,35 @@
+@import "tailwindcss";
+body{background:#0b0b12;color:#f7f6ff;font-family:Inter,"PingFang SC",sans-serif}
+.wrap{width:min(1160px,92%);margin:auto}
+header{background:#111119;border-bottom:1px solid #ffffff14}
+header .wrap{min-height:76px;gap:12px}
+strong,a,button,.timer,.amount{display:inline-flex;align-items:center;gap:9px}
+strong{font-size:21px;letter-spacing:-.6px}
+strong svg,small,.on{color:#c0a1ff}
+button,a{cursor:pointer;justify-content:center;font-weight:600;white-space:nowrap}
+button:disabled{opacity:.48;cursor:default}
+nav{display:flex;gap:36px;color:#acabb9}
+button:hover,a:hover{filter:brightness(1.2)}
+.outlineBtn{border:1px solid #766785;padding:7px 18px;border-radius:9px}
+main{padding:28px 0 100px}
+.hero{background:linear-gradient(90deg,#0a0914aa,transparent),url(/night-duelist.jpg) center 34%/cover;padding:clamp(26px,5vw,72px);border-radius:20px}
+small{font-size:14px;letter-spacing:1px}
+h1{font-size:clamp(36px,4vw,64px);font-weight:800;margin:14px 0 4px}
+p,.timer{color:#bcbaca;font-size:14px;line-height:1.8}
+a,.primary,article button,.chat{background:#8851ed;padding:12px 24px;border-radius:10px;margin-top:22px}
+h2{font-size:25px;font-weight:700;margin:32px 0 18px}
+article,section[role]{border:1px solid #ffffff18;padding:24px;background:#181822;border-radius:16px;--tone:#c29bff}
+.tone1{--tone:#ffa977}
+.tone2{--tone:#71e2dd}
+article small,.amount{color:var(--tone)}
+h3{font-size:21px;font-weight:650;margin:6px 0}
+.amount{font-size:32px;font-weight:700;margin:16px 0;border-block:1px dashed #ffffff20;padding:16px 0;width:100%}
+.amount span{font-size:14px}
+.timer{margin-top:14px}
+article button,.primary{width:100%}
+.chat{position:fixed;bottom:22px;right:22px;padding:15px;border-radius:50%}
+.shade{position:fixed;inset:0;background:#05040ac9;display:grid;place-items:center}
+section[role]{width:min(92%,430px);max-height:88vh;overflow:auto}
+input{background:#101019;border:1px solid #ffffff24;padding:12px;width:100%;margin:10px 0;border-radius:9px}
+output{position:fixed;left:50%;top:12px;transform:translateX(-50%);padding:12px 20px;background:#f1edff;color:#231938;border-radius:10px}
+@media(max-width:700px){header .wrap{flex-wrap:wrap;padding:14px 0}nav{order:3;width:100%;justify-content:space-between;gap:6px;padding:6px 0}.hero{background-position:65% center}.hero p{max-width:65%;color:white}}

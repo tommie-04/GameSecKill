@@ -8,3 +8,5 @@ target/
 application-local.yaml
 application-local.yml
 frontend/logs/
+frontend/node_modules/
+frontend/dist/
