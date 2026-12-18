@@ -1,5 +1,17 @@
 package com.gameseckill;
 
+import com.gameseckill.ai.service.ConsultantService;
+import com.gameseckill.common.dto.Result;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.AfterAll;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import static org.mockito.Mockito.when;
 import com.gameseckill.ai.repository.RedisChatMemoryStore;
 import com.gameseckill.ai.service.SupportConversation;
 import com.gameseckill.ai.tools.CouponSupportTools;
@@ -20,6 +32,49 @@ import static org.mockito.Mockito.verify;
 @ActiveProfiles("consultant-local")
 @SpringBootTest(properties = "gameseckill.ai.api-key=test-only")
 class SupportTest {
+    static HttpServer model;
+    static final List<String> requests = new CopyOnWriteArrayList<>();
+    @Autowired ConsultantService consultant;
+
+    @DynamicPropertySource
+    static void endpoint(DynamicPropertyRegistry properties) throws IOException {
+        model = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        model.createContext("/compatible-mode/v1/chat/completions", exchange -> {
+            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String chunk = requests.size() == 1 ? """
+                    data: {"id":"1","model":"qwen-plus","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"listOrders","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}
+                    """ : """
+                    data: {"id":"2","model":"qwen-plus","choices":[{"index":0,"delta":{"role":"assistant","content":"已支付"},"finish_reason":"stop"}]}
+                    """;
+            byte[] bytes = (chunk + "\ndata: [DONE]\n\n").getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "text/event-stream");
+            exchange.sendResponseHeaders(200, bytes.length);
+            try (var output = exchange.getResponseBody()) {
+                output.write(bytes);
+            }
+        });
+        model.start();
+        properties.add("gameseckill.ai.base-url", () -> "http://127.0.0.1:" + model.getAddress().getPort() + "/compatible-mode/v1");
+    }
+
+    @AfterAll
+    static void stopModel() {
+        model.stop(0);
+    }
+
+    @Test
+    void streamsOrderAnswerUsingCurrentSession() {
+        var session = new SupportConversation(7L, UUID.randomUUID(), "private-session");
+        when(orders.orders(session.token())).thenReturn(Result.ok("PAID"));
+        var reply = consultant.chat(session, "我付款了吗").collectList().block(Duration.ofSeconds(10));
+        assertThat(String.join("", reply)).isEqualTo("已支付");
+        verify(orders).orders(session.token());
+        assertThat(requests).hasSize(2);
+        assertThat(requests.get(0)).contains("qwen-plus", "listCampaigns", "listCoupons", "listOrders");
+        assertThat(requests.get(1)).contains("PAID").doesNotContain(session.token());
+        memory.deleteMessages(session);
+    }
+
     @Autowired RedisChatMemoryStore memory;
     @Autowired CouponSupportTools tools;
     @MockBean OrderClient orders;

@@ -171,9 +171,10 @@ services:
     volumes: ["./support-service/target/support-service-0.0.1-SNAPSHOT.jar:/app.jar:ro"]
     environment:
       <<: *env
-      SPRING_PROFILES_ACTIVE: ${AI_API_KEY:+consultant-local}
-      AI_API_KEY: ${AI_API_KEY:-}
-      AI_MODEL_NAME: ${AI_MODEL_NAME:-deepseek-chat}
+      SPRING_PROFILES_ACTIVE: ${DASHSCOPE_API_KEY:+consultant-local}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      AI_MODEL_NAME: ${AI_MODEL_NAME:-qwen-plus}
+      AI_BASE_URL: ${AI_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
 volumes:
   mysql-user:
   mysql-campaign:

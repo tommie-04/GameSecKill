@@ -23,6 +23,6 @@ spring:
     default-property-inclusion: non_null
 
 gameseckill.ai:
-  api-key: "${AI_API_KEY:}"
-  model-name: ${AI_MODEL_NAME:deepseek-chat}
-  base-url: ${AI_BASE_URL:https://api.deepseek.com/v1}
+  api-key: "${DASHSCOPE_API_KEY:}"
+  model-name: ${AI_MODEL_NAME:qwen-plus}
+  base-url: ${AI_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}

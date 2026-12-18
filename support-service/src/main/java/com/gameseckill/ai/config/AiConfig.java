@@ -14,19 +14,17 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.util.Assert;
 
-import java.net.URI;
-
 @Profile("consultant-local")
 @Configuration
 public class AiConfig {
 
-    @Value("${gameseckill.ai.base-url:https://api.deepseek.com/v1}")
+    @Value("${gameseckill.ai.base-url}")
     private String baseUrl;
 
     @Value("${gameseckill.ai.api-key:}")
     private String apiKey;
 
-    @Value("${gameseckill.ai.model-name:deepseek-flash}")
+    @Value("${gameseckill.ai.model-name}")
     private String modelName;
 
     @Value("${gameseckill.ai.log-requests:false}")
@@ -37,17 +35,14 @@ public class AiConfig {
 
     @Bean
     public StreamingChatModel streamingChatModel() {
-        Assert.hasText(apiKey, "Set AI_API_KEY to enable GameSecKill support");
-        var model = OpenAiStreamingChatModel.builder()
+        Assert.hasText(apiKey, "Set DASHSCOPE_API_KEY to enable GameSecKill support");
+        return OpenAiStreamingChatModel.builder()
                 .baseUrl(baseUrl)
                 .apiKey(apiKey)
                 .modelName(modelName)
                 .logRequests(logRequests)
-                .logResponses(logResponses);
-        if ("api.deepseek.com".equalsIgnoreCase(URI.create(baseUrl).getHost())) {
-            model.httpClientBuilder(new DeepSeekHttpClientBuilder());
-        }
-        return model.build();
+                .logResponses(logResponses)
+                .build();
     }
 
     @Bean
