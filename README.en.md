@@ -10,7 +10,7 @@
 Reserve a ¥100 skin voucher for ¥9.90. Pay within 15 minutes to receive it or let the reservation expire and return to inventory.
 
 [![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
-![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-DeepSeek-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
+![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-Qwen-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
 
 [Architecture](docs/architecture.en.md) · [Spec](specs/paid-coupon/spec.md) · [JMeter](perf/jmeter/README.md) · [Interview guide (Chinese)](docs/interview-roadmap.md)
 
@@ -33,7 +33,7 @@ flowchart TD
   C --> R
   C -->|coupon.reserved| K[Kafka] --> O
   O -->|order.paid / order.closed| K --> C
-  S --> AI[DeepSeek]
+  S --> AI[Alibaba Cloud Model Studio]
   S --> R
   S -. OpenFeign .-> A
   S -. OpenFeign .-> O
@@ -44,7 +44,7 @@ flowchart TD
   O --> OD[("mysql-order / order_db")]
 ```
 
-Gateway limits requests per source. A Redis sliding window limits each player per campaign. After Lua admission, one MySQL transaction decrements stock, records the reservation and stores the outgoing event. The API returns a string ID shared by the reservation, order and voucher.
+Gateway limits requests per source. Spring AOP applies a Redis sliding window to each player and campaign via `@ClaimRateLimited`. After Lua admission, one MySQL transaction decrements stock, records the reservation and stores the outgoing event. The API returns a string ID shared by the reservation, order and voucher.
 
 ## Quick start
 
@@ -59,7 +59,7 @@ docker compose logs -f user
 
 Open the [storefront](http://127.0.0.1:8080), enter an 11-digit test phone number starting with 138 and request a code. Read it from the user service log. Reserve a voucher, open orders, simulate payment and redeem from the wallet. Override the port with `WEB_PORT=18080 ./scripts/start.sh`.
 
-Set `AI_API_KEY` before startup to enable optional support. Override the model with `AI_MODEL_NAME`. Memory is scoped to the player and conversation. Schema and fixtures load on first startup. Use `docker compose stop` to retain data.
+Set `DASHSCOPE_API_KEY` before startup to enable optional support. Defaults to `qwen-plus` on the Beijing endpoint. Override with `AI_MODEL_NAME` and `AI_BASE_URL`. Memory is scoped to the player and conversation. Schema and fixtures load on first startup. Use `docker compose stop` to retain data.
 
 ## Repository layout
 

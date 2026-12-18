@@ -10,7 +10,7 @@
 玩家用 ¥9.90 抢购面值 ¥100 的皮肤券。订单保留 15 分钟，付款后异步发券，超时释放库存与资格。
 
 [![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
-![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-DeepSeek-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
+![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-Qwen-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
 
 [架构与接口](docs/architecture.md) · [Spec](specs/paid-coupon/spec.md) · [JMeter](perf/jmeter/README.md) · [面试手册](docs/interview-roadmap.md)
 
@@ -33,7 +33,7 @@ flowchart TD
   C --> R
   C -->|coupon.reserved| K[Kafka] --> O
   O -->|order.paid / order.closed| K --> C
-  S --> AI[DeepSeek]
+  S --> AI[阿里云百炼]
   S --> R
   S -. OpenFeign .-> A
   S -. OpenFeign .-> O
@@ -44,7 +44,7 @@ flowchart TD
   O --> OD[("mysql-order / order_db")]
 ```
 
-Gateway 按请求来源执行令牌桶限流，券服务按用户和活动执行滑动窗口。Lua 预扣通过后，MySQL 在同一事务写入预占、条件扣库存并记录待发事件。接口返回字符串预占 ID，订单和券使用同一编号。
+Gateway 按请求来源执行令牌桶限流，券服务通过 Spring AOP 拦截 `@ClaimRateLimited`，按用户和活动执行 Redis 滑动窗口。Lua 预扣通过后，MySQL 在同一事务写入预占、条件扣库存并记录待发事件。接口返回字符串预占 ID，订单和券使用同一编号。
 
 ## 快速开始
 
@@ -59,7 +59,7 @@ docker compose logs -f user
 
 访问 [本地商城](http://127.0.0.1:8080)，输入 11 位测试手机号，点击获取验证码，在 user 日志查看模拟短信。选择活动 → 我的订单 → 模拟支付 → 我的券包 → 核销。端口冲突时运行 `WEB_PORT=18080 ./scripts/start.sh`。
 
-客服按需启用。启动前在本地环境设置 `AI_API_KEY`，可用 `AI_MODEL_NAME` 选择模型。会话按玩家和会话 ID 隔离。测试库首次启动自动初始化。运行 `docker compose stop` 停止服务并保留数据。
+客服按需启用。启动前设置百炼北京地域的 `DASHSCOPE_API_KEY`。默认模型为 `qwen-plus`，通过 `AI_MODEL_NAME` 和 `AI_BASE_URL` 可调整模型与地域端点。会话按玩家和会话 ID 隔离。测试库首次启动自动初始化。运行 `docker compose stop` 停止服务并保留数据。
 
 ## 仓库目录
 

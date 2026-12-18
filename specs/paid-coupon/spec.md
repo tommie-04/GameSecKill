@@ -12,8 +12,8 @@
 
 ## 服务与数据
 
-- Nginx 覆盖客户端来源头。Gateway 清除客户端身份头，按来源令牌桶限速，校验 Redis 会话并转发可信身份。下游限制直连。业务端对玩家和活动执行 Redis ZSET + Lua 滑动窗口，超限返回 429。Nacos 注册发现、LoadBalancer 选实例，各模块独立 YAML。
-- user 管账号、验证码与会话。campaign 管游戏皮肤、活动详情。coupon 管库存、资格、预占、发券和核销。order 管订单、模拟支付和关单。四个业务库分别部署到独立 MySQL 实例，各自持有数据卷和应用账号。support 使用 LangChain4j、DeepSeek、Redis 短期记忆和 OpenFeign 只读工具。公共模块仅放共享契约。
+- Nginx 覆盖客户端来源头。Gateway 清除客户端身份头，按来源令牌桶限速，校验 Redis 会话并转发可信身份。下游限制直连。业务端用 Spring AOP 拦截 `@ClaimRateLimited`，对玩家和活动执行 Redis ZSET + Lua 滑动窗口，超限返回 429。Nacos 注册发现、LoadBalancer 选实例，各模块独立 YAML。
+- user 管账号、验证码与会话。campaign 管游戏皮肤、活动详情。coupon 管库存、资格、预占、发券和核销。order 管订单、模拟支付和关单。四个业务库分别部署到独立 MySQL 实例，各自持有数据卷和应用账号。support 使用 LangChain4j、阿里云百炼、Redis 短期记忆和 OpenFeign 只读工具。公共模块仅放共享契约。
 - 活动详情按 Caffeine、Redis、MySQL 顺序读取。预热、空值短缓存、逻辑过期异步刷新、TTL 抖动。更新后失效 Redis 并通过 Pub/Sub 广播本地失效，短 TTL 限制漏通知影响。抢购库存由 Lua 校验。
 - Lua 原子校验时间、库存、购买资格并绑定预占 ID。券库事务条件扣减库存，写入预占及本地消息表后返回受理。失败按预占 ID 补偿，定时核对孤立预扣。订单服务按预占 ID 幂等建单。订单条件更新与待发事件同事务。Spring Task 索引扫描到期订单。
 - Kafka 事件 coupon.reserved、order.paid、order.closed 按预占 ID 关联。生产端 all ACK、幂等发送，消息表确认后标记。消费端事务提交后确认，有限重试、死信和可重放。券库按玩家与活动唯一发券，释放只匹配本次有效预占，已支付记录只重试发券。

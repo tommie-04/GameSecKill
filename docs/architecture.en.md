@@ -15,7 +15,7 @@ flowchart TD
   C --> R
   C -->|coupon.reserved| K[Kafka] --> O
   O -->|order.paid / order.closed| K --> C
-  S --> AI[DeepSeek]
+  S --> AI[Alibaba Cloud Model Studio]
   S --> R
   S -. OpenFeign .-> A
   S -. OpenFeign .-> O
@@ -86,3 +86,9 @@ Gateway runs Boot 4 and business services run Boot 2.7. Applications are package
 Catalog stock is the initial allocation. The coupon database holds remaining stock. Each transactional service owns its outbox. Record offsets follow successful processing. Three retries at one-second intervals precede delivery to the original topic with a .DLT suffix. Check the reservation, order and voucher before replay.
 
 Four MySQL 8.4 containers share one Docker host. Each owns its data volume, schema and application account. [Ports and migration](paid-coupon-design.md)
+
+## Catalog reads and customer support
+
+Caffeine warms the global listing and refreshes on access after 5 seconds. Redis stores the list with a 10-minute refresh deadline (10 seconds for empty results) and an extra 15–45 seconds of physical TTL. A stale hit returns immediately. One instance acquires a 10-second lease and refreshes asynchronously. Lua checks ownership and the previous entry before publishing. Rule changes evict local and shared entries and notify peers via Redis Pub/Sub.
+
+LangChain4j streams responses from Alibaba Cloud Model Studio. The three read-only tools query campaigns, orders and vouchers through OpenFeign. Redis retains up to 20 messages per player and conversation for one day after the last write.

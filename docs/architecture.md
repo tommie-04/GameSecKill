@@ -15,7 +15,7 @@ flowchart TD
   C --> R
   C -->|coupon.reserved| K[Kafka] --> O
   O -->|order.paid / order.closed| K --> C
-  S --> AI[DeepSeek]
+  S --> AI[阿里云百炼]
   S --> R
   S -. OpenFeign .-> A
   S -. OpenFeign .-> O
@@ -86,3 +86,9 @@ Gateway 使用 Spring Boot 4，业务服务沿用 Boot 2.7。各应用独立打�
 活动库中的 stock 是活动初始配额，券库 campaign_stock 保存剩余库存。券库与订单库各有 outbox。消费者提交数据库事务后按记录提交位点，失败每隔一秒重试三次，再投递到原主题加 .DLT。重放前先查预占 ID、订单和券的状态。
 
 四个 MySQL 8.4 实例运行在同一台 Docker 主机，各有独立数据卷、业务库和账号。[端口与旧库迁移](paid-coupon-design.md)
+
+## 活动目录与客服
+
+启动时预热总目录。Caffeine 写入满 5 秒后由访问触发刷新，10 分钟硬过期。Redis 普通列表逻辑有效期 10 分钟，空列表 10 秒，物理 TTL 额外增加 15 至 45 秒。逻辑过期后先返回旧值，抢到 10 秒刷新锁的实例异步查库，Lua 核对锁归属及原值后回填。规则更新时主动清理两层缓存，通过 Redis Pub/Sub 通知其他实例。
+
+LangChain4j 通过百炼兼容接口流式调用通义千问，三个只读工具用 OpenFeign 查询活动、本人订单和券包。Redis 按玩家与会话隔离，最多保留 20 条消息，最后写入一天后到期。
