@@ -1,7 +1,7 @@
 package com.gameseckill.coupon.service;
 
 import com.gameseckill.common.dto.Result;
-import com.gameseckill.infrastructure.limiter.ClaimRateLimiter;
+import com.gameseckill.infrastructure.limiter.ClaimRateLimited;
 import com.gameseckill.infrastructure.redis.RedisIdWorker;
 import java.time.Instant;
 import java.util.List;
@@ -27,7 +27,6 @@ public class Reservations {
     private final TransactionTemplate tx;
     private final RedisIdWorker ids;
     private final StringRedisTemplate redis;
-    private final ClaimRateLimiter limiter;
 
     private static DefaultRedisScript<Long> script(String name) {
         var script = new DefaultRedisScript<Long>();
@@ -55,8 +54,8 @@ public class Reservations {
         });
     }
 
+    @ClaimRateLimited
     public Result reserve(long campaign, long user) {
-        limiter.check(campaign, user);
         long id = ids.nextId("reservation");
         String marker = campaign + ":" + user + ":" + id;
         long code = redis.execute(RESERVE, List.of(stock(campaign), owners(campaign), window(campaign), PENDING),

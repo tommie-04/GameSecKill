@@ -1,6 +1,8 @@
 package com.gameseckill.infrastructure.limiter;
 
 import com.gameseckill.infrastructure.limiter.exception.RateLimitException;
+import org.aspectj.lang.annotation.Aspect;
+import org.aspectj.lang.annotation.Before;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -12,6 +14,7 @@ import java.util.UUID;
 
 import static com.gameseckill.infrastructure.redis.RedisConstants.CLAIM_RATE_KEY;
 
+@Aspect
 @Component
 public class ClaimRateLimiter {
     private static final DefaultRedisScript<Long> SCRIPT = new DefaultRedisScript<>();
@@ -33,7 +36,9 @@ public class ClaimRateLimiter {
         this.limit = Integer.toString(requests);
     }
 
-    public void check(Long campaignId, Long userId) {
+    @Before(value = "@annotation(com.gameseckill.infrastructure.limiter.ClaimRateLimited) && args(campaignId,userId)",
+            argNames = "campaignId,userId")
+    public void check(long campaignId, long userId) {
         String key = CLAIM_RATE_KEY + campaignId + ":" + userId;
         long accepted = redis.execute(SCRIPT, List.of(key), Long.toString(windowMillis),
                 limit, Long.toString(System.currentTimeMillis()), UUID.randomUUID().toString());
