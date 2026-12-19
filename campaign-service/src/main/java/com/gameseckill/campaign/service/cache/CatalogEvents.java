@@ -14,7 +14,7 @@ class CatalogEvents {
         var container = new RedisMessageListenerContainer();
         container.setConnectionFactory(factory);
         container.addMessageListener((message, pattern) ->
-                cache.evict(Long.parseLong(new String(message.getBody(), StandardCharsets.UTF_8))),
+                cache.evict(new String(message.getBody(), StandardCharsets.UTF_8)),
                 new ChannelTopic(SkinCampaignCatalogCache.CHANNEL));
         return container;
     }

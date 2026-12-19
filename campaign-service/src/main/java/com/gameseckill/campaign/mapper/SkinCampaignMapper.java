@@ -8,5 +8,5 @@ import java.util.List;
 
 /** @author 虎哥 */
 public interface SkinCampaignMapper extends BaseMapper<SkinCampaign> {
-    List<SkinCampaign> listCampaigns(@Param("gameId") long gameId);
+    List<SkinCampaign> listCampaigns(@Param("skinId") Long skinId, @Param("campaignId") Long campaignId);
 }

@@ -34,3 +34,9 @@ python3 perf/jmeter/verify.py
 停写旧库，排空旧队列并核对库存。在同一 MySQL 实例创建 user_db、campaign_db、coupon_db、order_db，分别执行各服务的 src/main/resources/schema.sql，跳过演示数据。使用空的 Redis 命名空间，启动服务前执行 [import-claims.sql](../deploy/import-claims.sql)。
 
 历史活动初始配额取原剩余库存加已发券数。历史免费券保留原编号和发放时间，并生成 ISSUED 预占记录，不派生付款流水。首次启动由 Reservations.warm 恢复库存、活动窗口和有效用户。使用 [verify.py](../perf/jmeter/verify.py) 对账。
+
+## 单游戏目录升级 / Single-game catalog upgrade
+
+`./scripts/start.sh` 在 MySQL 就绪后运行 `scripts/migrate-skin-catalog.sh`，旧目录按皮肤名称分组生成 `skin_id`，保留原活动 ID、库存及时间，移除旧游戏字段。全新库直接初始化新结构。已有部署手动升级时先停止业务入口再执行迁移脚本。
+
+The startup script runs the catalog migration after MySQL is ready. Existing campaign IDs, allocations and sale windows are preserved; skin IDs are assigned by skin name. Stop application traffic before running the migration manually. Fresh databases already have the updated schema.

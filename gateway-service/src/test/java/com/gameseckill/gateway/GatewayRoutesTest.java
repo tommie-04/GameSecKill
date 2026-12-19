@@ -90,10 +90,21 @@ class GatewayRoutesTest {
     void forwardsOnlyMappedPathsWithBodyQueryAndToken() throws Exception {
         assertEquals("POST /user/login " + token + "{}", send(request("/api/user/login")
                 .POST(HttpRequest.BodyPublishers.ofString("{}"))).body());
-        assertEquals("GET /skin-campaigns?gameId=1 " + token, send(request("/api/skin-campaigns?gameId=1")).body());
+        assertEquals("GET /skin-campaigns " + token, send(request("/api/skin-campaigns")).body());
         assertEquals("GET /coupon-claims/42 " + token, send(request("/api/coupon-claims/42")).body());
         assertEquals(404, send(request("/api/internal")).statusCode());
         assertEquals(404, send(request("/api/skin-campaigns/101/claims")).statusCode());
+    }
+
+    @Test
+    void routesPublicDetailsWithoutOpeningClaims() throws Exception {
+        for (String path : new String[]{"/api/skins/1001", "/api/skin-campaigns/101"}) {
+            var response = send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)));
+            assertEquals(200, response.statusCode());
+            assertEquals("GET " + path.substring(4) + " null", response.body());
+        }
+        assertEquals(401, send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/skin-campaigns/101/claims"))
+                .POST(HttpRequest.BodyPublishers.noBody())).statusCode());
     }
 
     @Test

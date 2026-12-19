@@ -1,32 +1,56 @@
 package com.gameseckill;
 
-import com.gameseckill.campaign.service.cache.SkinCampaignCatalogCache;
-import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gameseckill.campaign.mapper.SkinCampaignMapper;
+import com.gameseckill.campaign.service.CampaignEditor;
+import com.gameseckill.campaign.service.cache.SkinCampaignCatalogCache;
 import com.gameseckill.infrastructure.cache.SkinCampaignCacheProperties;
-import java.util.ArrayDeque;
-import java.util.List;
-import static org.mockito.Mockito.*;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.concurrent.*;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 class CatalogTest {
     @Autowired SkinCampaignCatalogCache cache;
+    @Autowired MockMvc mvc;
     @Autowired JdbcTemplate db;
-    @Autowired com.gameseckill.campaign.service.CampaignEditor editor;
+    @Autowired CampaignEditor editor;
     @Autowired StringRedisTemplate redis;
+
+    @Test
+    void anonymousDetailEndpointsReturnCorrectShape() throws Exception {
+        mvc.perform(get("/skin-campaigns")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].skinId").value(1001));
+        mvc.perform(get("/skins/1001")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.skinId").value(1001))
+                .andExpect(jsonPath("$.data.campaigns[0].id").value(101));
+        mvc.perform(get("/skin-campaigns/101")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(101));
+        mvc.perform(get("/skins/99999999")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false));
+        mvc.perform(get("/skin-campaigns/99999999")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false));
+    }
 
     @Test
     void staleReadsShareOneRefreshAndNeverResurrectInvalidatedRules() {
         long id = System.currentTimeMillis();
-        String key = "gameseckill:cache:campaigns:v2:" + id;
+        String key = "gameseckill:cache:campaigns:v3:campaign:" + id;
         var tasks = new ArrayDeque<Runnable>();
         var mapper = mock(SkinCampaignMapper.class);
         var settings = new SkinCampaignCacheProperties();
@@ -38,40 +62,104 @@ class CatalogTest {
         redis.opsForValue().set(key, stale);
         try {
             for (int i = 0; i < 10; i++) {
-                assertThat(loader.listCampaigns(id).get(0).getRules()).isEqualTo("old");
+                assertThat(loader.findCampaign(id).get(0).getRules()).isEqualTo("old");
             }
             assertThat(tasks).hasSize(1);
             verifyNoInteractions(mapper);
-            when(mapper.listCampaigns(id)).thenReturn(List.of());
+            when(mapper.listCampaigns(null, id)).thenReturn(List.of());
             tasks.remove().run();
-            assertThat(loader.listCampaigns(id)).isEmpty();
-            verify(mapper).listCampaigns(id);
+            assertThat(loader.findCampaign(id)).isEmpty();
+            verify(mapper).listCampaigns(null, id);
             redis.opsForValue().set(key, stale);
-            loader.listCampaigns(id);
-            redis.delete(key);
+            loader.findCampaign(id);
+            loader.invalidate(id, id);
             tasks.remove().run();
             assertThat(redis.hasKey(key)).isFalse();
             assertThat(redis.hasKey(key + ":refresh")).isFalse();
         } finally {
-            redis.delete(List.of(key, key + ":refresh"));
+            loader.invalidate(id, id);
         }
     }
 
     @Test
-    void negativeCacheAndRemoteInvalidation() {
+    void missingSkinAndCampaignCacheEmptyResultsSeparately() {
         long id = System.currentTimeMillis();
-        assertThat(cache.listCampaigns(id)).isEmpty();
-        db.update("insert into skin_campaign(game_id,game_name,skin_name,title,sub_title,rules,discount_value,stock,end_time) values (?, 'Game','Skin','Title','Sub','Rules',10000,50,now()+interval 1 day)", id);
+        var mapper = mock(SkinCampaignMapper.class);
+        var settings = new SkinCampaignCacheProperties();
+        settings.setMode("redis");
+        var loader = new SkinCampaignCatalogCache(mapper, redis, new ObjectMapper(), settings, Runnable::run);
+        when(mapper.listCampaigns(id, null)).thenReturn(List.of());
+        when(mapper.listCampaigns(null, id)).thenReturn(List.of());
         try {
-            assertThat(cache.listCampaigns(id)).isEmpty();
-            redis.delete("gameseckill:cache:campaigns:v2:" + id);
-            redis.convertAndSend("gameseckill:invalidate:catalog", Long.toString(id));
-            await().untilAsserted(() -> assertThat(cache.listCampaigns(id)).hasSize(1));
-            editor.changeRules(id, cache.listCampaigns(id).get(0).getId(), "updated");
-            assertThat(cache.listCampaigns(id).get(0).getRules()).isEqualTo("updated");
+            for (int i = 0; i < 4; i++) {
+                assertThat(loader.listBySkin(id)).isEmpty();
+                assertThat(loader.findCampaign(id)).isEmpty();
+            }
+            verify(mapper, times(1)).listCampaigns(id, null);
+            verify(mapper, times(1)).listCampaigns(null, id);
+            assertThat(redis.getExpire("gameseckill:cache:campaigns:v3:skin:" + id)).isBetween(20L, 55L);
+            assertThat(redis.getExpire("gameseckill:cache:campaigns:v3:campaign:" + id)).isBetween(20L, 55L);
         } finally {
-            db.update("delete from skin_campaign where game_id=?", id);
-            cache.invalidate(id);
+            loader.invalidate(id, id);
+        }
+    }
+
+    @Test
+    void concurrentColdMissesAcrossInstancesOnlyQueryOnce() throws Exception {
+        long id = System.currentTimeMillis();
+        var mapper = mock(SkinCampaignMapper.class);
+        var settings = new SkinCampaignCacheProperties();
+        settings.setMode("redis");
+        var first = new SkinCampaignCatalogCache(mapper, redis, new ObjectMapper(), settings, Runnable::run);
+        var second = new SkinCampaignCatalogCache(mapper, redis, new ObjectMapper(), settings, Runnable::run);
+        var queried = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        when(mapper.listCampaigns(id, null)).thenAnswer(invocation -> {
+            queried.countDown();
+            assertThat(release.await(5, TimeUnit.SECONDS)).isTrue();
+            return List.of();
+        });
+        try {
+            var a = pool.submit(() -> first.listBySkin(id));
+            assertThat(queried.await(5, TimeUnit.SECONDS)).isTrue();
+            var b = pool.submit(() -> second.listBySkin(id));
+            release.countDown();
+            assertThat(a.get(5, TimeUnit.SECONDS)).isEmpty();
+            assertThat(b.get(5, TimeUnit.SECONDS)).isEmpty();
+            verify(mapper, times(1)).listCampaigns(id, null);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+            first.invalidate(id, id);
+        }
+    }
+
+    @Test
+    void skinContainsMultipleCampaignsAndRuleChangeEvictsAllViews() {
+        long skinId = System.currentTimeMillis();
+        String insert = "insert into skin_campaign(skin_id,skin_name,title,sub_title,rules,discount_value,stock,end_time) values (?, 'Skin','Title','Sub','old',10000,50,now()+interval 1 day)";
+        db.update(insert, skinId);
+        db.update(insert, skinId);
+        var ids = db.queryForList("select id from skin_campaign where skin_id=? order by id", Long.class, skinId);
+        long first = ids.get(0);
+        try {
+            cache.invalidate(skinId, first);
+            assertThat(cache.listBySkin(skinId)).hasSize(2);
+            assertThat(cache.findCampaign(first)).hasSize(1);
+            assertThat(cache.findCampaign(first).get(0).getRules()).isEqualTo("old");
+            assertThat(cache.listCampaigns()).anyMatch(c -> c.getId().equals(first));
+            editor.changeRules(skinId, first, "updated");
+            assertThat(cache.findCampaign(first).get(0).getRules()).isEqualTo("updated");
+            assertThat(cache.listBySkin(skinId).get(0).getRules()).isEqualTo("updated");
+            assertThat(cache.listCampaigns()).anyMatch(c -> c.getId().equals(first) && c.getRules().equals("updated"));
+            db.update("update skin_campaign set rules='remote' where id=?", first);
+            redis.delete("gameseckill:cache:campaigns:v3:campaign:" + first);
+            redis.convertAndSend("gameseckill:invalidate:catalog:v3", "campaign:" + first);
+            await().untilAsserted(() -> assertThat(cache.findCampaign(first).get(0).getRules()).isEqualTo("remote"));
+        } finally {
+            db.update("delete from skin_campaign where skin_id=?", skinId);
+            ids.forEach(id -> cache.invalidate(skinId, id));
         }
     }
 }

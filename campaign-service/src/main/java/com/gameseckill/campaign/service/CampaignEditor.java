@@ -14,9 +14,9 @@ public class CampaignEditor {
         this.catalog = catalog;
     }
 
-    public void changeRules(long gameId, long campaignId, String rules) {
-        if (db.update("UPDATE skin_campaign SET rules=? WHERE id=? AND game_id=?", rules, campaignId, gameId) == 1) {
-            catalog.invalidate(gameId);
+    public void changeRules(long skinId, long campaignId, String rules) {
+        if (db.update("UPDATE skin_campaign SET rules=? WHERE id=? AND skin_id=?", rules, campaignId, skinId) == 1) {
+            catalog.invalidate(skinId, campaignId);
         }
     }
 }

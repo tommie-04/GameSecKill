@@ -1,11 +1,16 @@
 package com.gameseckill.gateway;
 
+import java.util.List;
 import java.util.Set;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
+import org.springframework.web.util.pattern.PathPatternParser;
+import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.http.server.PathContainer;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
@@ -13,6 +18,9 @@ import reactor.core.publisher.Mono;
 @Component
 public class SessionFilter implements GlobalFilter, Ordered {
     private static final Set<String> PUBLIC = Set.of("/api/user/login", "/api/user/code", "/api/skin-campaigns");
+    private static final PathPatternParser PATHS = new PathPatternParser();
+    private static final List<PathPattern> PUBLIC_DETAILS = List.of(
+            PATHS.parse("/api/skins/{skinId}"), PATHS.parse("/api/skin-campaigns/{campaignId}"));
     private final ReactiveStringRedisTemplate redis;
 
     public SessionFilter(ReactiveStringRedisTemplate redis) {
@@ -27,7 +35,8 @@ public class SessionFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         var request = exchange.getRequest().mutate().headers(h -> h.remove("X-User-Id")).build();
-        if (PUBLIC.contains(request.getURI().getPath())) {
+        if (PUBLIC.contains(request.getURI().getPath()) || (request.getMethod() == HttpMethod.GET &&
+                PUBLIC_DETAILS.stream().anyMatch(path -> path.matches(PathContainer.parsePath(request.getURI().getPath()))))) {
             return chain.filter(exchange.mutate().request(request).build());
         }
         String token = request.getHeaders().getFirst("Authorization");

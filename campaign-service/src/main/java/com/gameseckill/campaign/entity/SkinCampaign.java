@@ -19,8 +19,7 @@ public class SkinCampaign implements Serializable {
 
     @TableId(type = IdType.AUTO)
     private Long id;
-    private Long gameId;
-    private String gameName;
+    private Long skinId;
     private String skinName;
     private String title;
     private String subTitle;

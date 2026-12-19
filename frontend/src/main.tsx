@@ -3,7 +3,7 @@ import {createRoot} from 'react-dom/client'
 import {Zap, MessageCircle, X, Ticket, ArrowRight, Clock3, Send} from 'lucide-react'
 import './style.css'
 
-type Campaign = {id:number, gameName:string, skinName:string, rules:string, discountValue:number, beginTime:string, endTime:string}
+type Campaign = {id:number, skinId:number, skinName:string, rules:string, discountValue:number, beginTime:string, endTime:string}
 type Purchase = {id:string, campaign_id:number, state:string, used_at:string|null, expires_at:string}
 const tabs = ['限时抢购','我的订单','我的券包']
 const account = () => localStorage.getItem('session') || ''
@@ -30,6 +30,9 @@ function App() {
   const [tab, setTab] = useState(0)
   const [modal,setModal] = useState('')
   const [games,setGames] = useState<Campaign[]>([])
+  const [selectedSkin,setSelectedSkin] = useState<number|null>(null)
+  const [visibleCampaigns,setVisibleCampaigns] = useState<Campaign[]>([])
+  const [detail,setDetail] = useState<Campaign|null>(null)
   const [orders,setOrders] = useState<Purchase[]>([])
   const [phone,setPhone] = useState('')
   const [code,setCode] = useState('')
@@ -88,6 +91,15 @@ function App() {
     return ()=>{ active=false; clearTimeout(timer) }
   },[tab,pending,modal])
 
+  async function selectSkin(skinId:number|null) {
+    if (skinId === null) setVisibleCampaigns([])
+    else {
+      const skin = await api('/skins/'+skinId)
+      setVisibleCampaigns(skin.campaigns)
+    }
+    setSelectedSkin(skinId)
+  }
+
   function navigate(index:number) {
     if(index && !account()) return setModal('登录')
     if(index!==tab) setOrders([])
@@ -128,14 +140,22 @@ function App() {
         <a href="#offers">查看活动 <ArrowRight size={18}/></a>
       </section>
       <h2 id="offers">限时抢购</h2>
-      <div className="grid gap-4 md:grid-cols-3">{games.map((g,i)=>{
+      <div className="flex flex-wrap gap-2 mb-4">
+        <button className="outlineBtn" disabled={busy} onClick={()=>act(()=>selectSkin(null))}>全部皮肤</button>
+        {[...new Map(games.map(g=>[g.skinId,g.skinName]))].map(([id,name])=>
+          <button key={id} className={'outlineBtn '+(selectedSkin===id?'on':'')} disabled={busy} onClick={()=>act(()=>selectSkin(id))}>{name}</button>)}
+      </div>
+      <div className="grid gap-4 md:grid-cols-3">{(selectedSkin===null?games:visibleCampaigns).map((g,i)=>{
         const seconds=Math.max(0,Math.floor((Date.parse(g.endTime)-now)/1000))
         const available=seconds>0 && Date.parse(g.beginTime)<=now
         return <article key={g.id} className={'tone'+i%3}>
-          <small>{g.gameName}</small><h3>{g.skinName}</h3>
+          <small>星环前线</small><h3>{g.skinName}</h3>
           <div className="amount"><Ticket/> ¥{g.discountValue/100} <span>皮肤代金券</span></div>
           <p>{g.rules}</p>
           <div className="timer"><Clock3 size={15}/>{available?'剩余 '+Math.floor(seconds/86400)+' 天 '+new Date(seconds*1000).toISOString().slice(11,19):seconds?'即将开始':'活动已结束'}</div>
+          <button className="outlineBtn" disabled={busy} onClick={()=>act(async()=>{
+            setDetail(await api('/skin-campaigns/'+g.id))
+          })}>活动详情</button>
           <button disabled={!available||busy} onClick={()=>account()?act(async()=>{
             const id=await api('/skin-campaigns/'+g.id+'/claims',{})
             setPending(id); navigate(1)
@@ -162,6 +182,14 @@ function App() {
     </>}
     </main>
     <button className="chat" aria-label="智能客服" onClick={()=>setModal(account()?'智能客服':'登录')}><MessageCircle/></button>
+    {detail&&<div className="shade"><section role="dialog">
+      <button className="float-right" aria-label="关闭" onClick={()=>setDetail(null)}><X/></button>
+      <h3>{detail.skinName} · 皮肤代金券</h3>
+      <div className="amount">¥{detail.discountValue/100}</div>
+      <p>{detail.rules}</p>
+      <p>活动开始 {new Date(detail.beginTime).toLocaleString()}</p>
+      <p>活动截止 {new Date(detail.endTime).toLocaleString()}</p>
+    </section></div>}
     {modal&&<div className="shade"><section role="dialog">
       <button className="float-right" aria-label="关闭" onClick={()=>setModal('')}><X/></button>
       <h3>{modal}</h3>

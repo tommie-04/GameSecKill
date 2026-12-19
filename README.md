@@ -7,7 +7,7 @@
 
 ### 游戏商城皮肤优惠券秒杀系统
 
-玩家用 ¥9.90 抢购面值 ¥100 的皮肤券。订单保留 15 分钟，付款后异步发券，超时释放库存与资格。
+星环前线单游戏商城提供皮肤及优惠券活动详情查询，玩家用 ¥9.90 抢购面值 ¥100 的皮肤券。订单保留 15 分钟，付款后异步发券，超时释放库存与资格。
 
 [![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
 ![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-Qwen-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
@@ -45,6 +45,8 @@ flowchart TD
 ```
 
 Gateway 按请求来源执行令牌桶限流，券服务通过 Spring AOP 拦截 `@ClaimRateLimited`，按用户和活动执行 Redis 滑动窗口。Lua 预扣通过后，MySQL 在同一事务写入预占、条件扣库存并记录待发事件。接口返回字符串预占 ID，订单和券使用同一编号。
+
+首页、皮肤和活动详情分别通过 `GET /api/skin-campaigns`、`GET /api/skins/{skinId}`、`GET /api/skin-campaigns/{campaignId}` 查询。Caffeine + Redis 二级缓存统一处理空结果、逻辑过期与异步重建。
 
 ## 快速开始
 

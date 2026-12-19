@@ -46,6 +46,8 @@ flowchart TD
 
 Gateway limits requests per source. Spring AOP applies a Redis sliding window to each player and campaign via `@ClaimRateLimited`. After Lua admission, one MySQL transaction decrements stock, records the reservation and stores the outgoing event. The API returns a string ID shared by the reservation, order and voucher.
 
+The single-game storefront exposes `GET /api/skin-campaigns`, `GET /api/skins/{skinId}` and `GET /api/skin-campaigns/{campaignId}`. The Caffeine + Redis cache handles empty results, logical expiration and asynchronous rebuilds for all three views.
+
 ## Quick start
 
 Four MySQL 8.4 containers share one Docker host. Each owns its data volume, schema and application account. [Ports and migration](docs/paid-coupon-design.md)

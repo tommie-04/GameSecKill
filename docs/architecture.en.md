@@ -51,7 +51,7 @@ GameSecKill/
 |---|---|---|
 |Gateway|/api/**|StripPrefix · RedisRateLimiter · SessionFilter|
 |user|POST /user/code, /user/login, /user/logout · GET /user/me|UserSessionStore|
-|campaign|GET /skin-campaigns?gameId=1|SkinCampaignCatalogCache|
+|campaign|GET /skin-campaigns · GET /skins/{skinId} · GET /skin-campaigns/{campaignId}|SkinCampaignCatalogCache|
 |coupon|POST /skin-campaigns/101/claims|ClaimRateLimiter → Reservations → outbox|
 |order|GET /orders · POST /orders/{id}/pay|Orders → Settlement|
 |coupon|GET /coupon-claims/{id} · GET /coupons · POST /coupons/{id}/redeem|Fulfillment → CouponController|
@@ -89,6 +89,8 @@ Four MySQL 8.4 containers share one Docker host. Each owns its data volume, sche
 
 ## Catalog reads and customer support
 
-Caffeine warms the global listing and refreshes on access after 5 seconds. Redis stores the list with a 10-minute refresh deadline (10 seconds for empty results) and an extra 15–45 seconds of physical TTL. A stale hit returns immediately. One instance acquires a 10-second lease and refreshes asynchronously. Lua checks ownership and the previous entry before publishing. Rule changes evict local and shared entries and notify peers via Redis Pub/Sub.
+The single-game storefront groups voucher campaigns by `skin_id`. Each campaign has its own primary key. The catalog, skin details and campaign details use independent Redis keys under `gameseckill:cache:campaigns:v3:` (`list`, `skin:{skinId}`, `campaign:{campaignId}`). One skin can have multiple campaigns.
+
+Caffeine warms the global listing and refreshes on access after 5 seconds. Redis stores normal data with a 10-minute refresh deadline (10 seconds for empty results) and an extra 15–45 seconds of physical TTL. A stale hit returns immediately. One instance acquires a 10-second lease and refreshes asynchronously. Cold misses use the same lease and reread after a short wait. Lua checks ownership and the previous entry before publishing. Rule changes evict the catalog, skin and campaign entries and their refresh locks, then notify peers via Redis Pub/Sub.
 
 LangChain4j streams responses from Alibaba Cloud Model Studio. The three read-only tools query campaigns, orders and vouchers through OpenFeign. Redis retains up to 20 messages per player and conversation for one day after the last write.

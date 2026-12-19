@@ -1,15 +1,13 @@
 package com.gameseckill.campaign.controller;
 
+import com.gameseckill.campaign.entity.SkinCampaign;
 import com.gameseckill.campaign.service.cache.SkinCampaignCatalogCache;
 import com.gameseckill.common.dto.Result;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
-/** @author 虎哥 */
+import java.util.List;
+
 @RestController
-@RequestMapping("/skin-campaigns")
 public class SkinCampaignController {
     private final SkinCampaignCatalogCache campaigns;
 
@@ -17,8 +15,25 @@ public class SkinCampaignController {
         this.campaigns = campaigns;
     }
 
-    @GetMapping
-    public Result listCampaigns(@RequestParam(required = false) Long gameId) {
-        return Result.ok(campaigns.listCampaigns(gameId == null ? 0 : gameId));
+    @GetMapping("/skin-campaigns")
+    public Result listCampaigns() {
+        return Result.ok(campaigns.listCampaigns());
+    }
+
+    public record SkinDetail(long skinId, String skinName, List<SkinCampaign> campaigns) {}
+
+    @GetMapping("/skins/{skinId}")
+    public Result skin(@PathVariable long skinId) {
+        if (skinId <= 0) return Result.fail("皮肤不存在");
+        var rows = campaigns.listBySkin(skinId);
+        if (rows.isEmpty()) return Result.fail("皮肤不存在");
+        return Result.ok(new SkinDetail(skinId, rows.get(0).getSkinName(), rows));
+    }
+
+    @GetMapping("/skin-campaigns/{campaignId}")
+    public Result campaign(@PathVariable long campaignId) {
+        if (campaignId <= 0) return Result.fail("活动不存在");
+        var rows = campaigns.findCampaign(campaignId);
+        return rows.isEmpty() ? Result.fail("活动不存在") : Result.ok(rows.get(0));
     }
 }
