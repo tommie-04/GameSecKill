@@ -25,10 +25,13 @@ for name in "${services[@]}"; do
         echo 'START TRANSACTION;'
         case "$name" in
             campaign)
-                echo 'DROP TABLE skin_campaign;'
-                old mysqldump -uroot --no-data --set-gtid-purged=OFF "$database" skin_campaign || exit 1
+                echo 'DROP TABLE campaign_skin, catalog_invalidation, skin_campaign, skin;'
+                old mysqldump -uroot --no-data --set-gtid-purged=OFF "$database" || exit 1
                 ;;
-            coupon) echo 'DELETE FROM campaign_stock;' ;;
+            coupon)
+                echo 'DROP TABLE IF EXISTS skin_purchase, outbox, coupon_claim, reservation, campaign_stock;'
+                old mysqldump -uroot --no-data --set-gtid-purged=OFF "$database" || exit 1
+                ;;
         esac
         old mysqldump -uroot --single-transaction --set-gtid-purged=OFF --no-create-info --skip-add-locks --skip-disable-keys --complete-insert "$database" || exit 1
         echo 'COMMIT;'

@@ -18,7 +18,7 @@ public class MvcConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new RefreshTokenInterceptor(sessions)).addPathPatterns("/**").order(0);
         registry.addInterceptor(new LoginInterceptor())
-                .excludePathPatterns("/skin-campaigns", "/skin-campaigns/{campaignId}", "/skins/{skinId}", "/user/code", "/user/login", "/error")
+                .excludePathPatterns("/skin-campaigns", "/skins", "/skin-campaigns/{campaignId}", "/skins/{skinId}", "/user/code", "/user/login", "/user/guest", "/error")
                 .order(1);
     }
 }

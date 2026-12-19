@@ -41,7 +41,6 @@ for rid, user, campaign, state, claim, event in rows('coupon', """
     if (state == 'ISSUED') != (claim != 'NULL'):
         errors.append(('claim', rid))
 errors.extend(('missing reservation', rid) for rid in orders)
-errors.extend(rows('coupon', 'SELECT user_id,campaign_id,COUNT(*) FROM coupon_claim GROUP BY user_id,campaign_id HAVING COUNT(*)>1'))
 for service in ('coupon', 'order'):
     pending = rows(service, 'SELECT COUNT(*) FROM outbox WHERE sent_at IS NULL')[0][0]
     print(service, 'unsent', pending)

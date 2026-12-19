@@ -7,12 +7,12 @@
 
 ### Flash sales for game skin vouchers
 
-Reserve a ¥100 skin voucher for ¥9.90. Pay within 15 minutes to receive it or let the reservation expire and return to inventory.
+Star Ring Frontline features seven original skins, four cross-skin promotions, flash-sale vouchers, shopping cart checkout and customer support. Each voucher costs ¥9.90. Pay within 15 minutes to receive it or let the reservation expire and return to inventory.
 
 [![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
 ![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-Qwen-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
 
-[Architecture](docs/architecture.en.md) · [Spec](specs/paid-coupon/spec.md) · [JMeter](perf/jmeter/README.md) · [Interview guide (Chinese)](docs/interview-roadmap.md)
+[Architecture](docs/architecture.en.md) · [Storefront spec](specs/storefront/spec.md) · [Verification](docs/storefront-verification.md) · [JMeter](perf/jmeter/README.md) · [Interview guide (Chinese)](docs/interview-roadmap.md)
 
 </div>
 
@@ -31,6 +31,8 @@ flowchart TD
   U --> R
   A --> L[Caffeine] --> R
   C --> R
+  C -. OpenFeign quote .-> A
+  A <-->|catalog.invalidate| K
   C -->|coupon.reserved| K[Kafka] --> O
   O -->|order.paid / order.closed| K --> C
   S --> AI[Alibaba Cloud Model Studio]
@@ -48,6 +50,17 @@ Gateway limits requests per source. Spring AOP applies a Redis sliding window to
 
 The single-game storefront exposes `GET /api/skin-campaigns`, `GET /api/skins/{skinId}` and `GET /api/skin-campaigns/{campaignId}`. The Caffeine + Redis cache handles empty results, logical expiration and asynchronous rebuilds for all three views.
 
+## Promotions and cart
+
+|Campaign|Condition|Discount|Allocation|
+|---|---|---:|---:|
+|101 Anniversary|Eligible subtotal ≥ ¥100|¥30|50|
+|102 Skin pair|At least two eligible skins|¥60|30|
+|103 Legendary collection|Eligible subtotal ≥ ¥300|¥100|40|
+|104 Welcome offer|One eligible skin|¥20|60|
+
+Players can reserve multiple vouchers. Each reservation has a distinct ID. The server prices the cart and validates ownership, eligible skins, subtotal and quantity. A checkout uses at most one voucher and records the purchase and redemption in a single coupon database transaction.
+
 ## Quick start
 
 Four MySQL 8.4 containers share one Docker host. Each owns its data volume, schema and application account. [Ports and migration](docs/paid-coupon-design.md)
@@ -59,9 +72,11 @@ Install JDK 17, Maven, Node.js 22, npm and Docker Compose v2.20.2+. Run from the
 docker compose logs -f user
 ```
 
-Open the [storefront](http://127.0.0.1:8080), enter an 11-digit test phone number starting with 138 and request a code. Read it from the user service log. Reserve a voucher, open orders, simulate payment and redeem from the wallet. Override the port with `WEB_PORT=18080 ./scripts/start.sh`.
+Open the [storefront](http://127.0.0.1:8080). Each browser automatically receives its own guest session. Reserve a voucher, simulate payment, select eligible skins in the cart, calculate the discount and complete simulated checkout. Override the port with `WEB_PORT=18080 ./scripts/start.sh`.
 
-Set `DASHSCOPE_API_KEY` before startup to enable optional support. Defaults to `qwen-plus` on the Beijing endpoint. Override with `AI_MODEL_NAME` and `AI_BASE_URL`. Memory is scoped to the player and conversation. Schema and fixtures load on first startup. Use `docker compose stop` to retain data.
+Customer support runs immediately in labeled local tool demo mode. Configure `DASHSCOPE_API_KEY` to enable Qwen Function Calling, defaulting to `qwen-plus` on the Beijing endpoint. Override with `AI_MODEL_NAME` and `AI_BASE_URL`. Memory is scoped to the player and conversation. Fresh installations load their schema and fixtures; upgrades preserve campaign IDs, orders and remaining inventory while applying the new demo offer rules. Use `docker compose stop` to retain data.
+
+Run `./scripts/preview.sh` to start an isolated preview on port 18081 while retaining an existing deployment and its data volumes.
 
 ## Repository layout
 

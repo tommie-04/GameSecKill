@@ -5,6 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
+@org.springframework.scheduling.annotation.EnableScheduling
 @MapperScan("com.gameseckill.campaign.mapper")
 public class CampaignApplication {
     public static void main(String[] args) {

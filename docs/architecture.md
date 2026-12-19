@@ -13,6 +13,8 @@ flowchart TD
   U --> R
   A --> L[Caffeine] --> R
   C --> R
+  C -. OpenFeign quote .-> A
+  A <-->|catalog.invalidate| K
   C -->|coupon.reserved| K[Kafka] --> O
   O -->|order.paid / order.closed| K --> C
   S --> AI[阿里云百炼]
@@ -50,11 +52,11 @@ GameSecKill/
 |Service|HTTP|实现|
 |---|---|---|
 |Gateway|/api/**|StripPrefix · RedisRateLimiter · SessionFilter|
-|user|POST /user/code, /user/login, /user/logout · GET /user/me|UserSessionStore|
-|campaign|GET /skin-campaigns · GET /skins/{skinId} · GET /skin-campaigns/{campaignId}|SkinCampaignCatalogCache|
+|user|POST /user/guest, /user/login, /user/logout · GET /user/me|UserSessionStore|
+|campaign|GET /skin-campaigns · GET /skins · GET /skins/{skinId} · GET /skin-campaigns/{campaignId}|SkinCampaignCatalogCache|
 |coupon|POST /skin-campaigns/101/claims|ClaimRateLimiter → Reservations → outbox|
-|order|GET /orders · POST /orders/{id}/pay|Orders → Settlement|
-|coupon|GET /coupon-claims/{id} · GET /coupons · POST /coupons/{id}/redeem|Fulfillment → CouponController|
+|order|GET /orders · GET /orders/{id} · POST /orders/{id}/pay|Orders → Settlement|
+|coupon|GET /coupon-claims/{id} · GET /coupons · POST /cart/quote, /cart/checkout · GET /cart/purchases|Fulfillment → CouponController|
 |support|POST /support/chat|SSE · LangChain4j · OpenFeign|
 
 ## 交易时序
@@ -89,8 +91,12 @@ Gateway 使用 Spring Boot 4，业务服务沿用 Boot 2.7。各应用独立打�
 
 ## 活动目录与客服
 
-星环前线单游戏商城按 `skin_id` 聚合皮肤活动，`skin_campaign.id` 唯一标识一次优惠券活动。同一皮肤可关联多条活动，首页查全部，皮肤详情查该皮肤的活动，活动详情按主键查询。三种请求分别使用 `gameseckill:cache:campaigns:v3:list`、`v3:skin:{skinId}`、`v3:campaign:{campaignId}`（后两者带相同前缀）。
+星环前线单游戏商城使用 `skin`、`skin_campaign` 和 `campaign_skin` 表管理七款皮肤、四项优惠活动及多对多关系。活动 ID 对应独立库存，首页查全部，皮肤详情查该皮肤的活动，活动详情按主键查询。三种请求分别使用 `gameseckill:cache:campaigns:v4:list`、`v4:skin:{skinId}`、`v4:campaign:{campaignId}`（后两者带相同前缀）。
 
-启动时预热总目录。Caffeine 写入满 5 秒后由访问触发刷新，10 分钟硬过期。Redis 正常数据逻辑有效期 10 分钟，空列表 10 秒，物理 TTL 额外增加 15 至 45 秒。逻辑过期后先返回旧值，抢到 10 秒刷新锁的实例异步查库，Lua 核对锁归属及原值后回填。冷缓存使用同一互斥锁，未抢到锁的请求短暂等待后重读。规则更新时清除总目录、皮肤详情及活动详情的两层缓存及刷新锁，通过 Redis Pub/Sub 通知其他实例。
+启动时预热总目录。Caffeine 写入满 5 秒后由访问触发刷新，10 分钟硬过期。Redis 正常数据逻辑有效期 10 分钟，空列表 10 秒，物理 TTL 额外增加 15 至 45 秒。逻辑过期后先返回旧值，抢到 10 秒刷新锁的实例异步查库，Lua 核对锁归属及原值后回填。冷缓存使用同一互斥锁，未抢到锁的请求短暂等待后重读。规则更新时在同一数据库事务记录待失效事件，提交后清除总目录、所有关联皮肤和活动详情的两层缓存及刷新锁，并广播失效。若 Redis 删除失败，定时投递 Kafka 消息，消费者指数退避重试删除。
 
 LangChain4j 通过百炼兼容接口流式调用通义千问，三个只读工具用 OpenFeign 查询活动、本人订单和券包。Redis 按玩家与会话隔离，最多保留 20 条消息，最后写入一天后到期。
+
+## 购物车、游客与客服
+
+游客入口创建真实独立用户及 Redis 会话，浏览器保留令牌；抢购、支付、查询和客服使用本人身份。购物车请求只提交皮肤 ID、券 ID 和结算编号。券服务用 OpenFeign 调用活动服务实时定价，按适用皮肤的金额及数量校验优惠条件，券核销与皮肤购买记录由同一 MySQL 事务提交。活动库存以每个预占 ID 计，允许同一用户多次抢购；Kafka 重放按预占 ID 幂等处理。无模型密钥时提供标识明确的本地工具演示；配置百炼后模型自主选择活动、皮肤、订单、到账、核销及购物记录等只读工具。

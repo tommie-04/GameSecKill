@@ -19,12 +19,14 @@ public class SkinCampaign implements Serializable {
 
     @TableId(type = IdType.AUTO)
     private Long id;
-    private Long skinId;
-    private String skinName;
+    @TableField(exist = false)
+    private java.util.List<Skin> skins;
     private String title;
     private String subTitle;
     private String rules;
     private Long discountValue;
+    private Long minSpend;
+    private Integer minQuantity;
 
     @TableField(exist = false)
     private Integer stock;

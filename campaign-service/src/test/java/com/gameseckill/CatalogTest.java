@@ -23,19 +23,21 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "EVENTS_ENABLED=false")
 @AutoConfigureMockMvc
 class CatalogTest {
     @Autowired SkinCampaignCatalogCache cache;
     @Autowired MockMvc mvc;
+    @Autowired SkinCampaignMapper applicationMapper;
     @Autowired JdbcTemplate db;
     @Autowired CampaignEditor editor;
     @Autowired StringRedisTemplate redis;
 
     @Test
     void anonymousDetailEndpointsReturnCorrectShape() throws Exception {
-        mvc.perform(get("/skin-campaigns")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].skinId").value(1001));
+        mvc.perform(get("/skins")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(7));
+        mvc.perform(get("/skin-campaigns")).andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(4))
+                .andExpect(jsonPath("$.data[0].skins[0].id").value(1001));
         mvc.perform(get("/skins/1001")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.skinId").value(1001))
                 .andExpect(jsonPath("$.data.campaigns[0].id").value(101));
@@ -48,9 +50,24 @@ class CatalogTest {
     }
 
     @Test
+    void calculatesThresholdsAndEligibleSpendFromCatalog() {
+        var controller = new com.gameseckill.campaign.controller.SkinCampaignController(cache,
+                applicationMapper);
+        var valid = controller.quote(new com.gameseckill.common.dto.CartQuote.Request(List.of(1001L,1002L),102L));
+        assertThat(valid.getSuccess()).isTrue();
+        var price = (com.gameseckill.common.dto.CartQuote) valid.getData();
+        assertThat(price.subtotal()).isEqualTo(21800);
+        assertThat(price.discount()).isEqualTo(6000);
+        assertThat(price.payable()).isEqualTo(15800);
+        assertThat(controller.quote(new com.gameseckill.common.dto.CartQuote.Request(List.of(1001L),102L)).getSuccess()).isFalse();
+        assertThat(controller.quote(new com.gameseckill.common.dto.CartQuote.Request(List.of(1004L,1005L),103L)).getSuccess()).isFalse();
+        assertThat(controller.quote(new com.gameseckill.common.dto.CartQuote.Request(List.of(1001L,1001L),null)).getSuccess()).isFalse();
+    }
+
+    @Test
     void staleReadsShareOneRefreshAndNeverResurrectInvalidatedRules() {
         long id = System.currentTimeMillis();
-        String key = "gameseckill:cache:campaigns:v3:campaign:" + id;
+        String key = "gameseckill:cache:campaigns:v4:campaign:" + id;
         var tasks = new ArrayDeque<Runnable>();
         var mapper = mock(SkinCampaignMapper.class);
         var settings = new SkinCampaignCacheProperties();
@@ -72,12 +89,12 @@ class CatalogTest {
             verify(mapper).listCampaigns(null, id);
             redis.opsForValue().set(key, stale);
             loader.findCampaign(id);
-            loader.invalidate(id, id);
+            loader.invalidate(id, List.of(id));
             tasks.remove().run();
             assertThat(redis.hasKey(key)).isFalse();
             assertThat(redis.hasKey(key + ":refresh")).isFalse();
         } finally {
-            loader.invalidate(id, id);
+            loader.invalidate(id, List.of(id));
         }
     }
 
@@ -97,10 +114,10 @@ class CatalogTest {
             }
             verify(mapper, times(1)).listCampaigns(id, null);
             verify(mapper, times(1)).listCampaigns(null, id);
-            assertThat(redis.getExpire("gameseckill:cache:campaigns:v3:skin:" + id)).isBetween(20L, 55L);
-            assertThat(redis.getExpire("gameseckill:cache:campaigns:v3:campaign:" + id)).isBetween(20L, 55L);
+            assertThat(redis.getExpire("gameseckill:cache:campaigns:v4:skin:" + id)).isBetween(20L, 55L);
+            assertThat(redis.getExpire("gameseckill:cache:campaigns:v4:campaign:" + id)).isBetween(20L, 55L);
         } finally {
-            loader.invalidate(id, id);
+            loader.invalidate(id, List.of(id));
         }
     }
 
@@ -131,35 +148,40 @@ class CatalogTest {
         } finally {
             release.countDown();
             pool.shutdownNow();
-            first.invalidate(id, id);
+            first.invalidate(id, List.of(id));
         }
     }
 
     @Test
     void skinContainsMultipleCampaignsAndRuleChangeEvictsAllViews() {
         long skinId = System.currentTimeMillis();
-        String insert = "insert into skin_campaign(skin_id,skin_name,title,sub_title,rules,discount_value,stock,end_time) values (?, 'Skin','Title','Sub','old',10000,50,now()+interval 1 day)";
-        db.update(insert, skinId);
-        db.update(insert, skinId);
-        var ids = db.queryForList("select id from skin_campaign where skin_id=? order by id", Long.class, skinId);
+        db.update("INSERT INTO skin(id,name,price,rarity) VALUES(?, 'Test skin',12900,'史诗')",skinId);
+        String insert = "INSERT INTO skin_campaign(id,title,sub_title,rules,discount_value,stock,end_time) VALUES(?, 'Title','Sub','old',10000,50,NOW()+INTERVAL 1 DAY)";
+        var ids = List.of(skinId,skinId+1);
+        for (long id : ids) {
+            db.update(insert,id);
+            db.update("INSERT INTO campaign_skin VALUES(?,?)",id,skinId);
+        }
         long first = ids.get(0);
         try {
-            cache.invalidate(skinId, first);
+            cache.invalidate(first, List.of(skinId));
             assertThat(cache.listBySkin(skinId)).hasSize(2);
             assertThat(cache.findCampaign(first)).hasSize(1);
             assertThat(cache.findCampaign(first).get(0).getRules()).isEqualTo("old");
             assertThat(cache.listCampaigns()).anyMatch(c -> c.getId().equals(first));
-            editor.changeRules(skinId, first, "updated");
+            editor.changeRules(first, "updated");
             assertThat(cache.findCampaign(first).get(0).getRules()).isEqualTo("updated");
             assertThat(cache.listBySkin(skinId).get(0).getRules()).isEqualTo("updated");
             assertThat(cache.listCampaigns()).anyMatch(c -> c.getId().equals(first) && c.getRules().equals("updated"));
             db.update("update skin_campaign set rules='remote' where id=?", first);
-            redis.delete("gameseckill:cache:campaigns:v3:campaign:" + first);
-            redis.convertAndSend("gameseckill:invalidate:catalog:v3", "campaign:" + first);
+            redis.delete("gameseckill:cache:campaigns:v4:campaign:" + first);
+            redis.convertAndSend("gameseckill:invalidate:catalog:v4", "campaign:" + first);
             await().untilAsserted(() -> assertThat(cache.findCampaign(first).get(0).getRules()).isEqualTo("remote"));
         } finally {
-            db.update("delete from skin_campaign where skin_id=?", skinId);
-            ids.forEach(id -> cache.invalidate(skinId, id));
+            db.update("DELETE FROM campaign_skin WHERE skin_id=?", skinId);
+            ids.forEach(id -> db.update("DELETE FROM skin_campaign WHERE id=?", id));
+            db.update("DELETE FROM skin WHERE id=?",skinId);
+            ids.forEach(id -> cache.invalidate(id, List.of(skinId)));
         }
     }
 }

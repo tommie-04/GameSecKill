@@ -24,7 +24,7 @@ import static com.gameseckill.infrastructure.redis.RedisConstants.CACHE_CAMPAIGN
 
 @Service
 public class SkinCampaignCatalogCache {
-    static final String CHANNEL = "gameseckill:invalidate:catalog:v3";
+    static final String CHANNEL = "gameseckill:invalidate:catalog:v4";
     record Entry(long refreshAt, List<SkinCampaign> campaigns) {}
 
     private static final DefaultRedisScript<Long> PUBLISH = new DefaultRedisScript<>("""
@@ -48,7 +48,8 @@ public class SkinCampaignCatalogCache {
     private final LoadingCache<String, List<SkinCampaign>> catalog;
 
     public SkinCampaignCatalogCache(SkinCampaignMapper mapper, StringRedisTemplate redis,
-                                    ObjectMapper json, SkinCampaignCacheProperties properties, TaskExecutor executor) {
+                                    ObjectMapper json, SkinCampaignCacheProperties properties,
+                                    @org.springframework.beans.factory.annotation.Qualifier("applicationTaskExecutor") TaskExecutor executor) {
         this.executor = executor;
         this.mapper = mapper;
         this.redis = redis;
@@ -87,7 +88,7 @@ public class SkinCampaignCatalogCache {
     }
 
     private String redisKey(String id) {
-        return CACHE_CAMPAIGN_LIST_KEY + "v3:" + id;
+        return CACHE_CAMPAIGN_LIST_KEY + "v4:" + id;
     }
 
     private List<SkinCampaign> load(String id) {
@@ -173,11 +174,13 @@ public class SkinCampaignCatalogCache {
         }
     }
 
-    public void invalidate(long skinId, long campaignId) {
-        for (String id : List.of("list", "skin:" + skinId, "campaign:" + campaignId)) {
+    public void invalidate(long campaignId, List<Long> skinIds) {
+        var keys = new java.util.ArrayList<>(List.of("list", "campaign:" + campaignId));
+        skinIds.forEach(id -> keys.add("skin:" + id));
+        for (String id : keys) {
             String key = redisKey(id);
-            redis.delete(List.of(key, key + ":refresh"));
             catalog.invalidate(id);
+            redis.delete(List.of(key, key + ":refresh"));
             redis.convertAndSend(CHANNEL, id);
         }
     }

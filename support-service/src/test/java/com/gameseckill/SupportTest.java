@@ -16,6 +16,7 @@ import com.gameseckill.ai.repository.RedisChatMemoryStore;
 import com.gameseckill.ai.service.SupportConversation;
 import com.gameseckill.ai.tools.CouponSupportTools;
 import com.gameseckill.ai.tools.OrderClient;
+import com.gameseckill.ai.tools.CampaignClient;
 import dev.langchain4j.data.message.UserMessage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,8 +41,15 @@ class SupportTest {
     static void endpoint(DynamicPropertyRegistry properties) throws IOException {
         model = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         model.createContext("/compatible-mode/v1/chat/completions", exchange -> {
-            requests.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            String chunk = requests.size() == 1 ? """
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            requests.add(body);
+            boolean toolResponse = false;
+            for (var message : new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).path("messages")) {
+                if ("tool".equals(message.path("role").asText())) toolResponse = true;
+            }
+            String chunk = !toolResponse && body.contains("活动101") ? """
+                    data: {"id":"1","model":"qwen-plus","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_2","type":"function","function":{"name":"getCampaign","arguments":"{\\"campaignId\\":101}"}}]},"finish_reason":"tool_calls"}]}
+                    """ : !toolResponse ? """
                     data: {"id":"1","model":"qwen-plus","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"listOrders","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}
                     """ : """
                     data: {"id":"2","model":"qwen-plus","choices":[{"index":0,"delta":{"role":"assistant","content":"已支付"},"finish_reason":"stop"}]}
@@ -64,6 +72,7 @@ class SupportTest {
 
     @Test
     void streamsOrderAnswerUsingCurrentSession() {
+        requests.clear();
         var session = new SupportConversation(7L, UUID.randomUUID(), "private-session");
         when(orders.orders(session.token())).thenReturn(Result.ok("PAID"));
         var reply = consultant.chat(session, "我付款了吗").collectList().block(Duration.ofSeconds(10));
@@ -75,9 +84,22 @@ class SupportTest {
         memory.deleteMessages(session);
     }
 
+    @Test
+    void modelCanCallSpecificCampaignFunction() {
+        requests.clear();
+        var session = new SupportConversation(8L,UUID.randomUUID(),"catalog-session");
+        when(campaigns.campaign(101,session.token())).thenReturn(Result.ok("满100减30"));
+        consultant.chat(session,"活动101规则是什么").collectList().block(Duration.ofSeconds(10));
+        verify(campaigns).campaign(101,session.token());
+        assertThat(requests).hasSize(2);
+        assertThat(requests.get(1)).contains("满100减30").doesNotContain(session.token());
+        memory.deleteMessages(session);
+    }
+
     @Autowired RedisChatMemoryStore memory;
     @Autowired CouponSupportTools tools;
     @MockBean OrderClient orders;
+    @MockBean CampaignClient campaigns;
 
     @Test
     void isolatesUsersAndForwardsSession() {

@@ -13,6 +13,8 @@ flowchart TD
   U --> R
   A --> L[Caffeine] --> R
   C --> R
+  C -. OpenFeign quote .-> A
+  A <-->|catalog.invalidate| K
   C -->|coupon.reserved| K[Kafka] --> O
   O -->|order.paid / order.closed| K --> C
   S --> AI[Alibaba Cloud Model Studio]
@@ -50,11 +52,11 @@ GameSecKill/
 |Service|HTTP|Implementation|
 |---|---|---|
 |Gateway|/api/**|StripPrefix · RedisRateLimiter · SessionFilter|
-|user|POST /user/code, /user/login, /user/logout · GET /user/me|UserSessionStore|
-|campaign|GET /skin-campaigns · GET /skins/{skinId} · GET /skin-campaigns/{campaignId}|SkinCampaignCatalogCache|
+|user|POST /user/guest, /user/login, /user/logout · GET /user/me|UserSessionStore|
+|campaign|GET /skin-campaigns · GET /skins · GET /skins/{skinId} · GET /skin-campaigns/{campaignId}|SkinCampaignCatalogCache|
 |coupon|POST /skin-campaigns/101/claims|ClaimRateLimiter → Reservations → outbox|
-|order|GET /orders · POST /orders/{id}/pay|Orders → Settlement|
-|coupon|GET /coupon-claims/{id} · GET /coupons · POST /coupons/{id}/redeem|Fulfillment → CouponController|
+|order|GET /orders · GET /orders/{id} · POST /orders/{id}/pay|Orders → Settlement|
+|coupon|GET /coupon-claims/{id} · GET /coupons · POST /cart/quote, /cart/checkout · GET /cart/purchases|Fulfillment → CouponController|
 |support|POST /support/chat|SSE · LangChain4j · OpenFeign|
 
 ## Transaction flow
@@ -89,8 +91,12 @@ Four MySQL 8.4 containers share one Docker host. Each owns its data volume, sche
 
 ## Catalog reads and customer support
 
-The single-game storefront groups voucher campaigns by `skin_id`. Each campaign has its own primary key. The catalog, skin details and campaign details use independent Redis keys under `gameseckill:cache:campaigns:v3:` (`list`, `skin:{skinId}`, `campaign:{campaignId}`). One skin can have multiple campaigns.
+The storefront uses `skin`, `skin_campaign` and `campaign_skin` tables to model seven skins and four many-to-many campaigns. Each campaign owns its allocation. The catalog, skin details and campaign details use independent Redis keys under `gameseckill:cache:campaigns:v4:` (`list`, `skin:{skinId}`, `campaign:{campaignId}`). One skin can have multiple campaigns.
 
-Caffeine warms the global listing and refreshes on access after 5 seconds. Redis stores normal data with a 10-minute refresh deadline (10 seconds for empty results) and an extra 15–45 seconds of physical TTL. A stale hit returns immediately. One instance acquires a 10-second lease and refreshes asynchronously. Cold misses use the same lease and reread after a short wait. Lua checks ownership and the previous entry before publishing. Rule changes evict the catalog, skin and campaign entries and their refresh locks, then notify peers via Redis Pub/Sub.
+Caffeine warms the global listing and refreshes on access after 5 seconds. Redis stores normal data with a 10-minute refresh deadline (10 seconds for empty results) and an extra 15–45 seconds of physical TTL. A stale hit returns immediately. One instance acquires a 10-second lease and refreshes asynchronously. Cold misses use the same lease and reread after a short wait. Lua checks ownership and the previous entry before publishing. Rule changes persist an invalidation record in the same database transaction. After commit, the service evicts the catalog, all linked skin entries and campaign entries, including refresh leases. A failed Redis deletion is published to Kafka for exponential-backoff consumer retries.
 
 LangChain4j streams responses from Alibaba Cloud Model Studio. The three read-only tools query campaigns, orders and vouchers through OpenFeign. Redis retains up to 20 messages per player and conversation for one day after the last write.
+
+## Cart, guest and support
+
+Each browser receives a distinct server-issued guest user and Redis session. The cart supplies skin IDs, an optional coupon ID and a checkout ID. Coupon service calls campaign service through OpenFeign for live pricing and eligible subtotal/quantity validation. Coupon redemption and the skin purchase commit in the same MySQL transaction. Multiple independent reservations per user are allowed. Kafka replay and release remain idempotent per reservation ID. With an API key, the Qwen model selects read-only tools for skin, campaign, orders, delivery, redemption and skin purchases. Without a key, a labeled local tool demo is available.

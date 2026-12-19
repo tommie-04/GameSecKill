@@ -17,7 +17,7 @@ import reactor.core.publisher.Mono;
 
 @Component
 public class SessionFilter implements GlobalFilter, Ordered {
-    private static final Set<String> PUBLIC = Set.of("/api/user/login", "/api/user/code", "/api/skin-campaigns");
+    private static final Set<String> PUBLIC = Set.of("/api/user/login", "/api/user/code", "/api/user/guest", "/api/skin-campaigns", "/api/skins");
     private static final PathPatternParser PATHS = new PathPatternParser();
     private static final List<PathPattern> PUBLIC_DETAILS = List.of(
             PATHS.parse("/api/skins/{skinId}"), PATHS.parse("/api/skin-campaigns/{campaignId}"));

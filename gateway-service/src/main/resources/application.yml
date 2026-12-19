@@ -46,7 +46,7 @@ spring:
               uri: ${CAMPAIGN_URI:${BACKEND_URI:http://127.0.0.1:8092}}
               predicates:
                 - Method=GET
-                - Path=/api/skin-campaigns,/api/skin-campaigns/{campaignId},/api/skins/{skinId}
+                - Path=/api/skin-campaigns,/api/skin-campaigns/{campaignId},/api/skins,/api/skins/{skinId}
             - id: claim-status
               uri: ${COUPON_URI:${BACKEND_URI:http://127.0.0.1:8093}}
               predicates:
@@ -55,7 +55,7 @@ spring:
             - id: coupons
               uri: ${COUPON_URI:http://127.0.0.1:8093}
               predicates:
-                - Path=/api/coupons,/api/coupons/**
+                - Path=/api/coupons,/api/coupons/**,/api/cart/**
             - id: orders
               uri: ${ORDER_URI:http://127.0.0.1:8094}
               predicates:

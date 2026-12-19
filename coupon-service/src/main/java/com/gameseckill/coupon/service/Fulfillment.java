@@ -7,7 +7,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
@@ -18,14 +17,16 @@ public class Fulfillment {
     private final ObjectMapper json;
     private final Reservations reservations;
 
-    @Transactional
     @KafkaListener(topics = "order.paid")
     public void issue(String payload) throws JsonProcessingException {
         var event = json.readValue(payload, TradeEvent.class);
-        if (transition(event, "ISSUED")) {
-            db.update("INSERT INTO coupon_claim(id,user_id,campaign_id) VALUES(?,?,?)",
-                    event.id(), event.user(), event.campaign());
-        }
+        tx.executeWithoutResult(status -> {
+            if (transition(event, "ISSUED")) {
+                db.update("INSERT INTO coupon_claim(id,user_id,campaign_id) VALUES(?,?,?)",
+                        event.id(), event.user(), event.campaign());
+            }
+        });
+        reservations.complete(event.campaign(), event.id());
     }
 
     @KafkaListener(topics = "order.closed")

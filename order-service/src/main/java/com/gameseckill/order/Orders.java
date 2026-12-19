@@ -34,6 +34,15 @@ public class Orders {
                 """, event.id(), event.user(), event.campaign());
     }
 
+    @GetMapping("/{id}")
+    public Result detail(@PathVariable long id) {
+        var rows = db.queryForList("""
+                SELECT CAST(id AS CHAR) AS id,campaign_id,amount,state,expires_at FROM purchase_order
+                WHERE id=? AND user_id=?
+                """, id, UserHolder.getUser().getId());
+        return rows.isEmpty() ? Result.fail("订单不存在") : Result.ok(rows.get(0));
+    }
+
     @GetMapping
     public Result list() {
         return Result.ok(db.queryForList("""

@@ -36,7 +36,7 @@ public class Reservations {
     }
 
     private String stock(long campaign) { return "gameseckill:paid:stock:" + campaign; }
-    private String owners(long campaign) { return "gameseckill:paid:owners:" + campaign; }
+    private String holds(long campaign) { return "gameseckill:paid:reservations:" + campaign; }
     private String window(long campaign) { return "gameseckill:paid:window:" + campaign; }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -48,9 +48,9 @@ public class Reservations {
                     "begin", Long.toString(row.getTimestamp("begin_time").toInstant().getEpochSecond()),
                     "end", Long.toString(row.getTimestamp("end_time").toInstant().getEpochSecond())));
         });
-        db.query("SELECT campaign_id,user_id,id FROM reservation WHERE state <> 'CLOSED'", row -> {
-            redis.opsForHash().putIfAbsent(owners(row.getLong("campaign_id")),
-                    row.getString("user_id"), row.getString("id"));
+        db.query("SELECT campaign_id,user_id,id FROM reservation WHERE state = 'RESERVED'", row -> {
+            redis.opsForHash().putIfAbsent(holds(row.getLong("campaign_id")),
+                    row.getString("id"), row.getString("user_id"));
         });
     }
 
@@ -58,10 +58,9 @@ public class Reservations {
     public Result reserve(long campaign, long user) {
         long id = ids.nextId("reservation");
         String marker = campaign + ":" + user + ":" + id;
-        long code = redis.execute(RESERVE, List.of(stock(campaign), owners(campaign), window(campaign), PENDING),
+        long code = redis.execute(RESERVE, List.of(stock(campaign), holds(campaign), window(campaign), PENDING),
                 Long.toString(user), Long.toString(id), marker);
         if (code == 1) return Result.fail("库存不足");
-        if (code == 2) return Result.fail("已有有效订单");
         if (code == 3) return Result.fail("活动未开放");
         boolean accepted = tx.execute(status -> {
             int changed = db.update("""
@@ -83,8 +82,12 @@ public class Reservations {
     }
 
     public void release(long campaign, long user, long id) {
-        redis.execute(RELEASE, List.of(stock(campaign), owners(campaign), PENDING),
+        redis.execute(RELEASE, List.of(stock(campaign), holds(campaign), PENDING),
                 Long.toString(user), Long.toString(id), campaign + ":" + user + ":" + id);
+    }
+
+    public void complete(long campaign, long id) {
+        redis.opsForHash().delete(holds(campaign), Long.toString(id));
     }
 
     @Scheduled(fixedDelay = 10000)

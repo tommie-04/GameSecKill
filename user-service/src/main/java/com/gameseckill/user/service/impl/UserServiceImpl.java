@@ -71,6 +71,18 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             user = createUserWithPhone(phone);
         }
 
+        return issueSession(user);
+    }
+
+    @Override
+    public Result guest() {
+        User user = new User();
+        user.setNickName("游客_" + RandomUtil.randomString(10));
+        save(user);
+        return issueSession(user);
+    }
+
+    private Result issueSession(User user) {
         String token = UUID.randomUUID().toString(true);
         UserDTO userDTO = BeanUtil.copyProperties(user, UserDTO.class);
         sessions.saveSession(token, userDTO);

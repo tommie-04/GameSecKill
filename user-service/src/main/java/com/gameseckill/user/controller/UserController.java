@@ -60,6 +60,11 @@ public class UserController {
      * 登出功能
      * @return 无
      */
+    @PostMapping("/guest")
+    public Result guest() {
+        return userService.guest();
+    }
+
     @PostMapping("/logout")
     public Result logout(@RequestHeader("Authorization") String token) {
         sessions.logout(token);

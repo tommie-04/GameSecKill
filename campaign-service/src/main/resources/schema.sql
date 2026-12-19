@@ -1,14 +1,31 @@
+CREATE TABLE IF NOT EXISTS skin (
+    id BIGINT UNSIGNED PRIMARY KEY,
+    name VARCHAR(80) NOT NULL,
+    price BIGINT UNSIGNED NOT NULL,
+    rarity VARCHAR(32) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS skin_campaign (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    skin_id BIGINT UNSIGNED NOT NULL,
-    skin_name VARCHAR(80) NOT NULL,
     title VARCHAR(128) NOT NULL,
     sub_title VARCHAR(255) NOT NULL,
     rules VARCHAR(500) NOT NULL,
-    discount_value BIGINT UNSIGNED NOT NULL COMMENT 'Discount in cents',
+    discount_value BIGINT UNSIGNED NOT NULL,
+    min_spend BIGINT UNSIGNED NOT NULL DEFAULT 0,
+    min_quantity INT UNSIGNED NOT NULL DEFAULT 1,
     stock INT NOT NULL,
     begin_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     end_time TIMESTAMP NOT NULL,
-    PRIMARY KEY (id),
-    KEY idx_campaign_skin (skin_id)
+    PRIMARY KEY (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS campaign_skin (
+    campaign_id BIGINT UNSIGNED NOT NULL,
+    skin_id BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY(campaign_id,skin_id),
+    KEY idx_skin_campaign(skin_id,campaign_id),
+    FOREIGN KEY(campaign_id) REFERENCES skin_campaign(id),
+    FOREIGN KEY(skin_id) REFERENCES skin(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS catalog_invalidation (
+    id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    campaign_id BIGINT UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

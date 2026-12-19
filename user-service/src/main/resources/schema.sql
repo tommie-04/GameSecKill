@@ -2,7 +2,7 @@ SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS tb_user (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    phone VARCHAR(11) NOT NULL,
+    phone VARCHAR(11) NULL,
     password VARCHAR(128) DEFAULT '',
     nick_name VARCHAR(32) DEFAULT '',
     icon VARCHAR(255) DEFAULT '',

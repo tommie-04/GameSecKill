@@ -18,6 +18,19 @@ class UserSessionTest {
     @Autowired UserSessionStore sessions;
 
     @Test
+    void guestsHaveSeparateServerIssuedIdentities() {
+        var first = http.postForObject("/user/guest",null,Result.class);
+        var second = http.postForObject("/user/guest",null,Result.class);
+        assertTrue(first.getSuccess());
+        assertTrue(second.getSuccess());
+        var one = sessions.refreshSession((String)first.getData());
+        var two = sessions.refreshSession((String)second.getData());
+        assertNotEquals(one.getId(),two.getId());
+        sessions.logout((String)first.getData());
+        sessions.logout((String)second.getData());
+    }
+
+    @Test
     void loginThenRevokeSession() {
         String phone = "13800000761";
         assertTrue(http.postForObject("/user/code?phone=" + phone, null, Result.class).getSuccess());

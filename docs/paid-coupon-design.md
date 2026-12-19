@@ -7,8 +7,8 @@
 |Service|Compose host|Local port|Schema|Account|Tables|
 |---|---|---:|---|---|---|
 |user|mysql-user|13361|user_db|user_app|tb_user, tb_user_info|
-|campaign|mysql-campaign|13362|campaign_db|campaign_app|skin_campaign|
-|coupon|mysql-coupon|13363|coupon_db|coupon_app|campaign_stock, reservation, coupon_claim, outbox|
+|campaign|mysql-campaign|13362|campaign_db|campaign_app|skin, skin_campaign, campaign_skin, catalog_invalidation|
+|coupon|mysql-coupon|13363|coupon_db|coupon_app|campaign_stock, reservation, coupon_claim, skin_purchase, outbox|
 |order|mysql-order|13364|order_db|order_app|purchase_order, outbox|
 
 容器内通过各自的主机名和 3306 端口访问。IDEA 使用 127.0.0.1 和上表端口。四个进程与数据卷独立，仍共享宿主机资源。客服经 OpenFeign 查询，网关用 Redis 会话。活动 ID 关联目录和库存，预占 ID 贯穿订单和到账，跨实例用业务 ID 和事件关联。
@@ -40,3 +40,5 @@ python3 perf/jmeter/verify.py
 `./scripts/start.sh` 在 MySQL 就绪后运行 `scripts/migrate-skin-catalog.sh`，旧目录按皮肤名称分组生成 `skin_id`，保留原活动 ID、库存及时间，移除旧游戏字段。全新库直接初始化新结构。已有部署手动升级时先停止业务入口再执行迁移脚本。
 
 The startup script runs the catalog migration after MySQL is ready. Existing campaign IDs, allocations and sale windows are preserved; skin IDs are assigned by skin name. Stop application traffic before running the migration manually. Fresh databases already have the updated schema.
+
+已确认的七款皮肤、四种券、游客身份、购物车及缓存失效补偿见 [商城规格](../specs/storefront/spec.md)。旧版启动脚本先迁移皮肤目录，再执行 storefront 迁移；库存、预占和订单 ID 保留，示例活动适用规则更新。

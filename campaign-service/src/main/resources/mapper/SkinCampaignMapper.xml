@@ -1,14 +1,26 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.gameseckill.campaign.mapper.SkinCampaignMapper">
-    <select id="listCampaigns" resultType="com.gameseckill.campaign.entity.SkinCampaign">
-        SELECT c.id, c.skin_id, c.skin_name, c.title, c.sub_title, c.rules,
-               c.discount_value, c.stock, c.begin_time, c.end_time
-        FROM skin_campaign c
+    <resultMap id="campaign" type="com.gameseckill.campaign.entity.SkinCampaign" autoMapping="true">
+        <id property="id" column="id"/>
+        <collection property="skins" ofType="com.gameseckill.campaign.entity.Skin" autoMapping="false">
+            <id property="id" column="skin_id"/>
+            <result property="name" column="skin_name"/>
+            <result property="price" column="skin_price"/>
+            <result property="rarity" column="skin_rarity"/>
+        </collection>
+    </resultMap>
+    <select id="listCampaigns" resultMap="campaign">
+        SELECT c.*, s.id AS skin_id, s.name AS skin_name, s.price AS skin_price, s.rarity AS skin_rarity
+        FROM skin_campaign c JOIN campaign_skin cs ON cs.campaign_id=c.id
+        JOIN skin s ON s.id=cs.skin_id
         <where>
-            <if test="skinId != null">AND c.skin_id = #{skinId}</if>
+            <if test="skinId != null">AND EXISTS (SELECT 1 FROM campaign_skin link WHERE link.campaign_id=c.id AND link.skin_id=#{skinId})</if>
             <if test="campaignId != null">AND c.id = #{campaignId}</if>
         </where>
-        ORDER BY c.id
+        ORDER BY c.id, s.id
+    </select>
+    <select id="listSkins" resultType="com.gameseckill.campaign.entity.Skin">
+        SELECT id,name,price,rarity FROM skin ORDER BY id
     </select>
 </mapper>
