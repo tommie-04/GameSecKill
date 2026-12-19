@@ -22,9 +22,9 @@ Star Ring Frontline features seven original skins, four cross-skin promotions, f
 
 ![Anniversary storefront and skin cards](docs/screenshots/store.jpg)
 
-**Customer support** · A player asks about buying two skins. The local demo queries the campaign service for current voucher rules without calling an LLM.
+**Customer support** · A player asks about promotion 102, then checks their latest payment and voucher delivery. Qwen uses LangChain4j tools to query the campaign, order and coupon services in one conversation.
 
-![Support chat showing the two-skin discount and other offers](docs/screenshots/support.jpg)
+![Qwen checking the two-skin discount, payment and voucher delivery](docs/screenshots/support.jpg)
 
 <details>
 <summary>View all four offers and a cart with a ¥60 discount</summary>
@@ -95,9 +95,23 @@ docker compose logs -f user
 
 Open the [storefront](http://127.0.0.1:8080). Each browser automatically receives its own guest session. Reserve a voucher, simulate payment, select eligible skins in the cart, calculate the discount and complete simulated checkout. Override the port with `WEB_PORT=18080 ./scripts/start.sh`.
 
-Customer support runs immediately in labeled local tool demo mode. Configure `DASHSCOPE_API_KEY` to enable Qwen Function Calling, defaulting to `qwen-plus` on the Beijing endpoint. Override with `AI_MODEL_NAME` and `AI_BASE_URL`. Memory is scoped to the player and conversation. Fresh installations load their schema and fixtures; upgrades preserve campaign IDs, orders and remaining inventory while applying the new demo offer rules. Use `docker compose stop` to retain data.
+Fresh installations load their schema and fixtures; upgrades preserve campaign IDs, orders and remaining inventory while applying the new demo offer rules. Use `docker compose stop` to retain data.
 
 Run `./scripts/preview.sh` to start an isolated preview on port 18081 while retaining an existing deployment and its data volumes.
+
+### Enable Qwen Function Calling
+
+1. [Create a Beijing API key](https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key) with access to `qwen-plus`. Save it in the repository root's ignored `.env` file as `DASHSCOPE_API_KEY=your_key`. Keep the key on the server.
+2. Run the command for your running deployment below. Compose recreates only the support service. An empty key selects the local demo.
+3. Simulate a voucher payment. In the same browser, ask “活动 102 怎么用？” and “我最近一笔券订单付款了吗？”. LangChain4j exposes `getCampaign` and `listOrders` to Qwen. The service attaches the current player's session to the business API calls. Redis stores the last 20 messages per player and conversation for 24 hours.
+
+```sh
+# Default deployment
+docker compose up -d --no-deps --force-recreate support
+
+# Isolated preview · 18081
+WEB_PORT=18081 docker compose -p gskstoretest -f compose.yaml -f deploy/compose.preview.yaml up -d --no-deps --force-recreate support
+```
 
 ## Repository layout
 

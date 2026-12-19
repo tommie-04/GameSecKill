@@ -22,9 +22,9 @@
 
 ![星环前线周年庆首页与皮肤图鉴](docs/screenshots/store.jpg)
 
-**智能客服** · 玩家问“买两款皮肤有优惠吗？”，客服查询活动服务并展示用券条件。截图使用本地工具演示模式，未调用大模型。
+**智能客服** · 玩家先问活动 102 的优惠门槛，再查最近一笔订单和发券状态。百炼千问通过 LangChain4j 调用活动、订单和优惠券服务，沿用同一会话回答追问。
 
-![星环客服展示双皮肤组合优惠及其他活动规则](docs/screenshots/support.jpg)
+![星环客服查询双皮肤组合规则、实付金额和优惠券到账状态](docs/screenshots/support.jpg)
 
 <details>
 <summary>查看 4 场限时抢券活动和购物车减免明细</summary>
@@ -95,9 +95,23 @@ docker compose logs -f user
 
 访问 [本地商城](http://127.0.0.1:8080)，浏览器自动创建独立游客会话。选择活动 → 我的订单 → 模拟支付 → 我的券包 → 购物车选择适用皮肤 → 计算优惠 → 模拟结算。端口冲突时运行 `WEB_PORT=18080 ./scripts/start.sh`。
 
-客服可直接打开并查询实际业务数据。配置百炼北京地域的 `DASHSCOPE_API_KEY` 后启用 LangChain4j + Qwen Function Calling；未配置时显示本地工具演示模式。默认模型为 `qwen-plus`，通过 `AI_MODEL_NAME` 和 `AI_BASE_URL` 可调整模型与地域端点。会话按玩家和会话 ID 隔离。测试库首次启动自动初始化；旧版通过迁移脚本保留活动 ID、订单与剩余库存。示例活动规则调整为新优惠方案。运行 `docker compose stop` 停止服务并保留数据。
+测试库首次启动自动初始化；旧版通过迁移脚本保留活动 ID、订单与剩余库存。示例活动规则调整为新优惠方案。运行 `docker compose stop` 停止服务并保留数据。
 
 现有旧数据卷需要保留时，可用 `./scripts/preview.sh` 启动独立预览商城（18081 端口），其数据库与原商城隔离。
+
+### 启用百炼通义千问 Function Calling
+
+1. 在[百炼北京控制台](https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key)创建允许访问 `qwen-plus` 的 API Key。将 `DASHSCOPE_API_KEY=你的密钥` 写入仓库根目录的 `.env`，该文件已被 Git 忽略。密钥只放在服务端。
+2. 按当前运行环境选择下方一条命令，单独重建客服容器。Key 留空时启用本地工具演示。
+3. 模拟支付一张券，在同一浏览器问“活动 102 怎么用？”和“我最近一笔券订单付款了吗？”。千问通过 LangChain4j 选择 `getCampaign`、`listOrders` 等工具，客服服务携带当前玩家会话调用业务接口。Redis 按玩家和会话保存最近 20 条消息，过期时间为 24 小时。
+
+```sh
+# 常规环境
+docker compose up -d --no-deps --force-recreate support
+
+# 独立预览环境 · 18081
+WEB_PORT=18081 docker compose -p gskstoretest -f compose.yaml -f deploy/compose.preview.yaml up -d --no-deps --force-recreate support
+```
 
 ## 仓库目录
 
