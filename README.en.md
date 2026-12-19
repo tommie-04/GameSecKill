@@ -12,9 +12,30 @@ Star Ring Frontline features seven original skins, four cross-skin promotions, f
 [![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
 ![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-Qwen-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
 
-[Architecture](docs/architecture.en.md) · [Storefront spec](specs/storefront/spec.md) · [Verification](docs/storefront-verification.md) · [JMeter](perf/jmeter/README.md) · [Interview guide (Chinese)](docs/interview-roadmap.md)
+[Storefront preview](#storefront-preview) · [Architecture](docs/architecture.en.md) · [Storefront spec](specs/storefront/spec.md) · [Verification](docs/storefront-verification.md) · [JMeter](perf/jmeter/README.md) · [Interview guide (Chinese)](docs/interview-roadmap.md)
 
 </div>
+
+## Storefront preview
+
+**Skin catalog** · Browse seven skins, compare prices and check eligible promotions as a guest.
+
+![Anniversary storefront and skin cards](docs/screenshots/store.jpg)
+
+**Customer support** · A player asks about buying two skins. The local demo queries the campaign service for current voucher rules without calling an LLM.
+
+![Support chat showing the two-skin discount and other offers](docs/screenshots/support.jpg)
+
+<details>
+<summary>View all four offers and a cart with a ¥60 discount</summary>
+
+![Four limited-time voucher offers](docs/screenshots/offers.jpg)
+
+The two eligible skins cost ¥129 and ¥89. Applying the bundle voucher brings the cart total to **¥158**. The voucher costs ¥9.90 separately.
+
+![Server-calculated cart total after applying the voucher](docs/screenshots/cart.jpg)
+
+</details>
 
 ## Runtime architecture
 

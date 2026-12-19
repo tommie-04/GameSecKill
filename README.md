@@ -12,9 +12,30 @@
 [![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
 ![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-Qwen-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
 
-[架构与接口](docs/architecture.md) · [商城 Spec](specs/storefront/spec.md) · [功能验证](docs/storefront-verification.md) · [JMeter](perf/jmeter/README.md) · [面试手册](docs/interview-roadmap.md)
+[界面预览](#界面预览) · [架构与接口](docs/architecture.md) · [商城 Spec](specs/storefront/spec.md) · [功能验证](docs/storefront-verification.md) · [JMeter](perf/jmeter/README.md) · [面试手册](docs/interview-roadmap.md)
 
 </div>
+
+## 界面预览
+
+**皮肤商城** · 游客进入商城即可浏览 7 款皮肤，查看价格和适用活动。
+
+![星环前线周年庆首页与皮肤图鉴](docs/screenshots/store.jpg)
+
+**智能客服** · 玩家问“买两款皮肤有优惠吗？”，客服查询活动服务并展示用券条件。截图使用本地工具演示模式，未调用大模型。
+
+![星环客服展示双皮肤组合优惠及其他活动规则](docs/screenshots/support.jpg)
+
+<details>
+<summary>查看 4 场限时抢券活动和购物车减免明细</summary>
+
+![周年庆限时抢券活动与适用条件](docs/screenshots/offers.jpg)
+
+星轨守望者 ¥129，余烬突袭者 ¥89。使用双皮肤组合券减 ¥60，购物车预计实付 **¥158**。购券费用 ¥9.90 单独支付。
+
+![服务端计算两款皮肤的用券优惠与实付金额](docs/screenshots/cart.jpg)
+
+</details>
 
 ## 运行架构
 
