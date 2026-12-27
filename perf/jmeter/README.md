@@ -1,7 +1,5 @@
 # GameSecKill · JMeter 压测记录
 
-[3,200 次抢券 A/B 对照](results/claims/README.md) · [分轮统计](results/claims/summary.csv) · [逐请求耗时](results/claims/samples.csv)
-
 ## 目录查询
 
 2026-12-16，macOS，Docker Desktop 3.825 GiB，JDK 17，JMeter 5.6.3 与服务同机。入口经过 Nginx 和 Gateway。独立活动查询时保留 MySQL、Nacos、Kafka、Redis、网关、活动服务及 Nginx。切换模式后先请求目录确认已就绪。每组 4 线程，1 秒启动，25 次循环，3 条活动。吞吐按首个样本起点至最后样本结束计算，P99 取升序第 99 个样本。

@@ -76,16 +76,6 @@ LangChain4j exposes nine read-only tools to Qwen. The conversation calls `getCam
 
 ## Benchmarks
 
-JMeter issued **3,200 claims** through Gateway on a single host. Both paths reserve stock. The synchronous endpoint waits for the order commit. The asynchronous endpoint returns after the reservation and outbox commit. Each path ran four bursts of 16 threads with 25 requests per thread.
+JMeter sends concurrent claims through the gateway. The synchronous path waits for the order commit. The asynchronous path returns after the reservation and outbox commit. The test records HTTP latency, P99, throughput and time to order commit separately. It matches orders by reservation ID and checks for duplicates and stock discrepancies across Redis and MySQL.
 
-| Metric | Synchronous HTTP | Outbox + Kafka |
-|---|---:|---:|
-| Successful requests | 1,600 / 1,600 | 1,600 / 1,600 |
-| Mean HTTP latency | 77.91 ms | **69.47 ms** |
-| HTTP P99 | 191 ms | **184 ms** |
-| HTTP throughput | 201.94 QPS | **226.40 QPS** |
-| Mean time to order commit | 75.62 ms | 1,574.48 ms |
-
-HTTP throughput rose **12.1%** as order creation moved to the background. All 3,200 reservations matched pending orders, with zero duplicate orders. Redis and MySQL both reported zero remaining units after each burst.
-
-[Samples and results](perf/jmeter/results/claims/) · [Rate limits, cache and issuance tests](perf/jmeter/README.md) · [Service map](docs/architecture.en.md) · [Startup script](scripts/start.sh)
+[Rate limits, cache and issuance tests](perf/jmeter/README.md) · [Service map](docs/architecture.en.md) · [Startup script](scripts/start.sh)

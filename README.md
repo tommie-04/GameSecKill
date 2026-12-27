@@ -76,16 +76,6 @@ LangChain4j 向 Qwen 提供 9 个只读工具。三轮对话依次调用 `getCam
 
 ## 性能对照
 
-JMeter 通过网关发起 **3,200 次抢券请求**。两组共用预占逻辑，同步组等待订单提交，异步组在预占与本地消息提交后响应。每组 4 轮，每轮 16 线程各请求 25 次。
+JMeter 通过网关模拟并发抢券。同步组等待订单提交，异步组在预占和 Outbox 提交后返回。分别记录接口响应耗时、P99、吞吐量和订单提交耗时，再按预占 ID 核对订单、重复记录及 Redis 与 MySQL 库存。
 
-| 单机短时压测 | 同步 HTTP | Outbox + Kafka |
-|---|---:|---:|
-| 请求成功 | 1,600 / 1,600 | 1,600 / 1,600 |
-| HTTP 平均耗时 | 77.91 ms | **69.47 ms** |
-| HTTP P99 | 191 ms | **184 ms** |
-| HTTP 吞吐 | 201.94 QPS | **226.40 QPS** |
-| 从发起到订单提交的平均耗时 | 75.62 ms | 1,574.48 ms |
-
-异步组的接口吞吐提升 **12.1%**，建单等待转移到后台。3,200 条预占均能匹配到待支付订单，重复订单 0 笔，八轮结束时 Redis 和 MySQL 剩余库存均为 0。
-
-[分轮统计与样本](perf/jmeter/results/claims/) · [限流、缓存与到账验证](perf/jmeter/README.md) · [服务目录与交易时序](docs/architecture.md) · [启动脚本](scripts/start.sh)
+[限流、缓存与到账验证](perf/jmeter/README.md) · [服务目录与交易时序](docs/architecture.md) · [启动脚本](scripts/start.sh)
