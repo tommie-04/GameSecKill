@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 252" width="1120" height="252" role="img">
+<title>入口路由与二级限流</title>
+<rect width="1120" height="252" rx="20" fill="#f3f6fb"/>
+<g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, PingFang SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+<g transform="translate(0 24)"><rect x="20" width="130" height="90" rx="12" fill="#6441ac"/><text x="85" y="34" fill="white" font-size="14" letter-spacing="2">01</text><text x="85" y="64" fill="white" font-size="20" font-weight="650">路由</text>
+<g transform="translate(174 0)"><rect width="199.5" height="90" rx="12" fill="#fff" stroke="#d7e1ec"/><text x="99.75" y="38" font-size="21" fill="#172b46" font-weight="650">React 商城</text><text x="99.75" y="66" font-size="17" fill="#475d78">游客会话</text></g>
+<g transform="translate(415.5 0)"><path d="M-34 45h24m-7 -7 7 7 -7 7" fill="none" stroke="#6441ac" stroke-width="2.5" stroke-linejoin="round"/><rect width="199.5" height="90" rx="12" fill="#fff" stroke="#d7e1ec"/><text x="99.75" y="38" font-size="21" fill="#172b46" font-weight="650">Nginx</text><text x="99.75" y="66" font-size="17" fill="#475d78">转发 /api 请求</text></g>
+<g transform="translate(657 0)"><path d="M-34 45h24m-7 -7 7 7 -7 7" fill="none" stroke="#6441ac" stroke-width="2.5" stroke-linejoin="round"/><rect width="199.5" height="90" rx="12" fill="#fff" stroke="#d7e1ec"/><text x="99.75" y="38" font-size="21" fill="#172b46" font-weight="650">Gateway</text><text x="99.75" y="66" font-size="17" fill="#475d78">路由与会话校验</text></g>
+<g transform="translate(898.5 0)"><path d="M-34 45h24m-7 -7 7 7 -7 7" fill="none" stroke="#6441ac" stroke-width="2.5" stroke-linejoin="round"/><rect width="199.5" height="90" rx="12" fill="#fff" stroke="#d7e1ec"/><text x="99.75" y="38" font-size="21" fill="#172b46" font-weight="650">LoadBalancer</text><text x="99.75" y="66" font-size="17" fill="#475d78">从 Nacos 选实例</text></g>
+</g>
+<g transform="translate(0 138)"><rect x="20" width="130" height="90" rx="12" fill="#087660"/><text x="85" y="34" fill="white" font-size="14" letter-spacing="2">02</text><text x="85" y="64" fill="white" font-size="20" font-weight="650">抢券</text>
+<g transform="translate(174 0)"><rect width="199.5" height="90" rx="12" fill="#fff" stroke="#d7e1ec"/><text x="99.75" y="38" font-size="21" fill="#172b46" font-weight="650">来源 IP</text><text x="99.75" y="66" font-size="17" fill="#475d78">网关令牌桶</text></g>
+<g transform="translate(415.5 0)"><path d="M-34 45h24m-7 -7 7 7 -7 7" fill="none" stroke="#087660" stroke-width="2.5" stroke-linejoin="round"/><rect width="199.5" height="90" rx="12" fill="#fff" stroke="#d7e1ec"/><text x="99.75" y="38" font-size="21" fill="#172b46" font-weight="650">券服务</text><text x="99.75" y="66" font-size="17" fill="#475d78">AOP 拦截抢券</text></g>
+<g transform="translate(657 0)"><path d="M-34 45h24m-7 -7 7 7 -7 7" fill="none" stroke="#087660" stroke-width="2.5" stroke-linejoin="round"/><rect width="199.5" height="90" rx="12" fill="#fff" stroke="#d7e1ec"/><text x="99.75" y="38" font-size="21" fill="#172b46" font-weight="650">Redis 滑动窗口</text><text x="99.75" y="66" font-size="17" fill="#475d78">按玩家和活动计数</text></g>
+<g transform="translate(898.5 0)"><path d="M-34 45h24m-7 -7 7 7 -7 7" fill="none" stroke="#087660" stroke-width="2.5" stroke-linejoin="round"/><rect width="199.5" height="90" rx="12" fill="#fff" stroke="#d7e1ec"/><text x="99.75" y="38" font-size="21" fill="#172b46" font-weight="650">Lua 预占</text><text x="99.75" y="66" font-size="17" fill="#475d78">校验时间与库存</text></g>
+</g>
+</g>
+</svg>

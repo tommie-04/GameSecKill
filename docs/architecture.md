@@ -1,32 +1,8 @@
 # GameSecKill · 游戏商城皮肤优惠券秒杀系统
 
-```mermaid
-flowchart TD
-  UI[React + TypeScript] --> N[Nginx] --> G[Gateway]
-  G -.-> D[Nacos + LoadBalancer]
-  G --> U[user-service]
-  G --> A[campaign-service]
-  G --> C[coupon-service]
-  G --> O[order-service]
-  G --> S[support-service]
-  G --> R[(Redis)]
-  U --> R
-  A --> L[Caffeine] --> R
-  C --> R
-  C -. OpenFeign quote .-> A
-  A <-->|catalog.invalidate| K
-  C -->|coupon.reserved| K[Kafka] --> O
-  O -->|order.paid / order.closed| K --> C
-  S --> AI[阿里云百炼]
-  S --> R
-  S -. OpenFeign .-> A
-  S -. OpenFeign .-> O
-  S -. OpenFeign .-> C
-  U --> UD[("mysql-user / user_db")]
-  A --> AD[("mysql-campaign / campaign_db")]
-  C --> CD[("mysql-coupon / coupon_db")]
-  O --> OD[("mysql-order / order_db")]
-```
+![网关和二级限流](architecture/access.svg)
+
+![预占、建单与发券](architecture/trade.svg)
 
 ```text
 GameSecKill/
@@ -43,7 +19,7 @@ GameSecKill/
 ├── deploy/             nginx.conf · import-claims.sql
 ├── scripts/            start.sh
 ├── perf/jmeter/        flow.jmx · verify.py · results/
-├── specs/paid-coupon/  spec.md
+├── specs/storefront/   spec.md
 └── docs/
 ```
 
@@ -56,7 +32,7 @@ GameSecKill/
 |campaign|GET /skin-campaigns · GET /skins · GET /skins/{skinId} · GET /skin-campaigns/{campaignId}|SkinCampaignCatalogCache|
 |coupon|POST /skin-campaigns/101/claims|ClaimRateLimiter → Reservations → outbox|
 |order|GET /orders · GET /orders/{id} · POST /orders/{id}/pay|Orders → Settlement|
-|coupon|GET /coupon-claims/{id} · GET /coupons · POST /cart/quote, /cart/checkout · GET /cart/purchases|Fulfillment → CouponController|
+|coupon|GET /coupon-claims/{id} · GET /coupons · POST /cart/quote, /cart/checkout · GET /cart/purchases|Fulfillment · CouponController · CartController|
 |support|POST /support/chat|SSE · LangChain4j · OpenFeign|
 
 ## 交易时序
@@ -95,7 +71,7 @@ Gateway 使用 Spring Boot 4，业务服务沿用 Boot 2.7。各应用独立打�
 
 启动时预热总目录。Caffeine 写入满 5 秒后由访问触发刷新，10 分钟硬过期。Redis 正常数据逻辑有效期 10 分钟，空列表 10 秒，物理 TTL 额外增加 15 至 45 秒。逻辑过期后先返回旧值，抢到 10 秒刷新锁的实例异步查库，Lua 核对锁归属及原值后回填。冷缓存使用同一互斥锁，未抢到锁的请求短暂等待后重读。规则更新时在同一数据库事务记录待失效事件，提交后清除总目录、所有关联皮肤和活动详情的两层缓存及刷新锁，并广播失效。若 Redis 删除失败，定时投递 Kafka 消息，消费者指数退避重试删除。
 
-LangChain4j 通过百炼兼容接口流式调用通义千问，三个只读工具用 OpenFeign 查询活动、本人订单和券包。Redis 按玩家与会话隔离，最多保留 20 条消息，最后写入一天后到期。
+LangChain4j 通过兼容接口流式调用千问，支持[本地 Qwen3 4B](../deploy/compose.ollama.yaml) 和百炼 Qwen Plus，九个只读工具用 OpenFeign 查询活动、本人订单和券包。Redis 按玩家与会话隔离，最多保留 20 条消息，最后写入一天后到期。
 
 ## 购物车、游客与客服
 

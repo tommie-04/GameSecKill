@@ -1,32 +1,8 @@
 # GameSecKill · Flash sales for game skin vouchers
 
-```mermaid
-flowchart TD
-  UI[React + TypeScript] --> N[Nginx] --> G[Gateway]
-  G -.-> D[Nacos + LoadBalancer]
-  G --> U[user-service]
-  G --> A[campaign-service]
-  G --> C[coupon-service]
-  G --> O[order-service]
-  G --> S[support-service]
-  G --> R[(Redis)]
-  U --> R
-  A --> L[Caffeine] --> R
-  C --> R
-  C -. OpenFeign quote .-> A
-  A <-->|catalog.invalidate| K
-  C -->|coupon.reserved| K[Kafka] --> O
-  O -->|order.paid / order.closed| K --> C
-  S --> AI[Alibaba Cloud Model Studio]
-  S --> R
-  S -. OpenFeign .-> A
-  S -. OpenFeign .-> O
-  S -. OpenFeign .-> C
-  U --> UD[("mysql-user / user_db")]
-  A --> AD[("mysql-campaign / campaign_db")]
-  C --> CD[("mysql-coupon / coupon_db")]
-  O --> OD[("mysql-order / order_db")]
-```
+![Gateway and rate limits](architecture/access.en.svg)
+
+![Reservations and fulfillment](architecture/trade.en.svg)
 
 ```text
 GameSecKill/
@@ -43,7 +19,7 @@ GameSecKill/
 ├── deploy/             nginx.conf · import-claims.sql
 ├── scripts/            start.sh
 ├── perf/jmeter/        flow.jmx · verify.py · results/
-├── specs/paid-coupon/  spec.md
+├── specs/storefront/   spec.md
 └── docs/
 ```
 
@@ -56,7 +32,7 @@ GameSecKill/
 |campaign|GET /skin-campaigns · GET /skins · GET /skins/{skinId} · GET /skin-campaigns/{campaignId}|SkinCampaignCatalogCache|
 |coupon|POST /skin-campaigns/101/claims|ClaimRateLimiter → Reservations → outbox|
 |order|GET /orders · GET /orders/{id} · POST /orders/{id}/pay|Orders → Settlement|
-|coupon|GET /coupon-claims/{id} · GET /coupons · POST /cart/quote, /cart/checkout · GET /cart/purchases|Fulfillment → CouponController|
+|coupon|GET /coupon-claims/{id} · GET /coupons · POST /cart/quote, /cart/checkout · GET /cart/purchases|Fulfillment · CouponController · CartController|
 |support|POST /support/chat|SSE · LangChain4j · OpenFeign|
 
 ## Transaction flow
@@ -95,7 +71,7 @@ The storefront uses `skin`, `skin_campaign` and `campaign_skin` tables to model 
 
 Caffeine warms the global listing and refreshes on access after 5 seconds. Redis stores normal data with a 10-minute refresh deadline (10 seconds for empty results) and an extra 15–45 seconds of physical TTL. A stale hit returns immediately. One instance acquires a 10-second lease and refreshes asynchronously. Cold misses use the same lease and reread after a short wait. Lua checks ownership and the previous entry before publishing. Rule changes persist an invalidation record in the same database transaction. After commit, the service evicts the catalog, all linked skin entries and campaign entries, including refresh leases. A failed Redis deletion is published to Kafka for exponential-backoff consumer retries.
 
-LangChain4j streams responses from Alibaba Cloud Model Studio. The three read-only tools query campaigns, orders and vouchers through OpenFeign. Redis retains up to 20 messages per player and conversation for one day after the last write.
+LangChain4j streams responses from [local Qwen3 4B](../deploy/compose.ollama.yaml) or Qwen Plus on Model Studio. The nine read-only tools query campaigns, orders and vouchers through OpenFeign. Redis retains up to 20 messages per player and conversation for one day after the last write.
 
 ## Cart, guest and support
 

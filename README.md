@@ -2,138 +2,90 @@
 
 # GameSecKill
 
-[![中文](https://img.shields.io/badge/README-%E4%B8%AD%E6%96%87-1d624b)](README.md)
-[![English](https://img.shields.io/badge/README-English-2563eb)](README.en.md)
+[![中文](https://img.shields.io/badge/README-中文-6245b4)](README.md) [![English](https://img.shields.io/badge/README-English-2563eb)](README.en.md)
 
-### 游戏商城皮肤优惠券秒杀系统
+**星环前线 · 高并发游戏商城优惠券秒杀系统**
 
-星环前线单游戏商城包含 7 款原创皮肤、4 个跨皮肤优惠活动、限时抢券、购物车结算与智能客服。玩家用 ¥9.90 抢购不同面值的优惠券，订单保留 15 分钟，付款后异步发券，超时归还库存。
+7 款皮肤，4 场限时活动。玩家从活动页抢券、查看订单和到账状态，在购物车核对优惠后结算。
 
-[![Build](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml/badge.svg)](https://github.com/tommie-04/GameSecKill/actions/workflows/build.yml)
-![Java](https://img.shields.io/badge/Java-17-dc682c) ![Spring_Cloud](https://img.shields.io/badge/Spring_Cloud-Gateway-419f45) ![Nacos](https://img.shields.io/badge/Nacos-Discovery-3484da) ![Redis](https://img.shields.io/badge/Redis-Lua-b92d20) ![Kafka](https://img.shields.io/badge/Kafka-Outbox-222222) ![MySQL](https://img.shields.io/badge/MySQL-8.4-236694) ![Caffeine](https://img.shields.io/badge/Caffeine-L1-926340) ![LangChain4j](https://img.shields.io/badge/LangChain4j-Qwen-4663dc) ![React](https://img.shields.io/badge/React-TypeScript-1487ac) ![JMeter](https://img.shields.io/badge/JMeter-5.6-9d294b)
+![Java 17](https://img.shields.io/badge/Java_17-ac4917?style=flat-square) ![Spring Cloud Alibaba](https://img.shields.io/badge/Spring_Cloud_Alibaba-367237?style=flat-square&logo=spring&logoColor=white) ![Nacos](https://img.shields.io/badge/Nacos-1375af?style=flat-square) ![Redis + Lua](https://img.shields.io/badge/Redis_%2B_Lua-b63837?style=flat-square&logo=redis&logoColor=white) ![Kafka](https://img.shields.io/badge/Kafka-282633?style=flat-square&logo=apachekafka&logoColor=white) ![MySQL](https://img.shields.io/badge/MySQL-275d88?style=flat-square&logo=mysql&logoColor=white) ![Caffeine](https://img.shields.io/badge/Caffeine-7b552d?style=flat-square) ![LangChain4j](https://img.shields.io/badge/LangChain4j-4e409c?style=flat-square) ![JMeter](https://img.shields.io/badge/JMeter-893150?style=flat-square&logo=apachejmeter&logoColor=white)
 
-[界面预览](#界面预览) · [架构与接口](docs/architecture.md) · [商城 Spec](specs/storefront/spec.md) · [功能验证](docs/storefront-verification.md) · [JMeter](perf/jmeter/README.md) · [面试手册](docs/interview-roadmap.md)
+[活动与结算](#活动与结算) · [网关与限流](#网关与限流) · [热点缓存](#热点缓存) · [抢券与发放](#抢券与发放) · [智能客服](#智能客服) · [性能对照](#性能对照)
 
 </div>
 
-## 界面预览
+![星环前线周年庆与商城皮肤图鉴](docs/screenshots/store.jpg)
 
-**皮肤商城** · 游客进入商城即可浏览 7 款皮肤，查看价格和适用活动。
+## 活动与结算
 
-![星环前线周年庆首页与皮肤图鉴](docs/screenshots/store.jpg)
+玩家进入商城后自动获得独立游客身份。点开皮肤能看到可用活动，点开活动能看到适用皮肤、金额门槛和剩余名额。
 
-**智能客服** · 玩家先问活动 102 的优惠门槛，再查最近一笔订单和发券状态。百炼千问通过 LangChain4j 调用活动、订单和优惠券服务，沿用同一会话回答追问。
+| [限时抢券](docs/screenshots/offers.jpg) | [购物车试算](docs/screenshots/cart.jpg) |
+|:---:|:---:|
+| ![周年庆四场优惠活动](docs/screenshots/offers.jpg) | ![使用双皮肤组合券后实付 158 元](docs/screenshots/cart.jpg) |
 
-![星环客服查询双皮肤组合规则、实付金额和优惠券到账状态](docs/screenshots/support.jpg)
+以活动 **102 · 双皮肤组合** 为例，玩家用 ¥9.90 购买一张组合券。选购星轨守望者和余烬突袭者后，服务端按适用商品重新计价，**¥129 + ¥89 − ¥60 = ¥158**。购券费用单独支付。结算时，券核销和购物记录在同一事务提交。
 
-<details>
-<summary>查看 4 场限时抢券活动和购物车减免明细</summary>
+## 网关与限流
 
-![周年庆限时抢券活动与适用条件](docs/screenshots/offers.jpg)
+Spring Cloud Gateway 统一路由与鉴权，Nacos 维护实例列表，LoadBalancer 选择目标实例。抢券请求先按来源 IP 消耗令牌，再由券服务通过 AOP 和 Redis 滑动窗口限制同一玩家对同一活动的请求频率。默认窗口为 **10 秒 8 次**。
 
-星轨守望者 ¥129，余烬突袭者 ¥89。使用双皮肤组合券减 ¥60，购物车预计实付 **¥158**。购券费用 ¥9.90 单独支付。
+![网关、服务发现与两级限流](docs/architecture/access.svg)
 
-![服务端计算两款皮肤的用券优惠与实付金额](docs/screenshots/cart.jpg)
+| 业务服务 | 职责 | 数据 |
+|---|---|---|
+| [用户](user-service/) | 创建游客、登录与会话校验 | user_db、Redis |
+| [活动](campaign-service/) | 皮肤详情、活动规则、适用范围与报价 | campaign_db、Caffeine、Redis |
+| [优惠券](coupon-service/) | 预占、库存、发券与购物车核销 | coupon_db、Redis |
+| [订单支付](order-service/) | 异步建单、模拟支付与超时关闭 | order_db |
+| [客服](support-service/) | 通过工具查询规则、支付和券状态 | Redis、OpenFeign |
 
-</details>
+[网关路由](gateway-service/src/main/resources/application.yml) · [滑动窗口](coupon-service/src/main/resources/lua/limiter.lua) · [四个 MySQL 实例与表结构](docs/paid-coupon-design.md)
 
-## 运行架构
+## 热点缓存
 
-```mermaid
-flowchart TD
-  UI[React + TypeScript] --> N[Nginx] --> G[Gateway]
-  G -.-> D[Nacos + LoadBalancer]
-  G --> U[user-service]
-  G --> A[campaign-service]
-  G --> C[coupon-service]
-  G --> O[order-service]
-  G --> S[support-service]
-  G --> R[(Redis)]
-  U --> R
-  A --> L[Caffeine] --> R
-  C --> R
-  C -. OpenFeign quote .-> A
-  A <-->|catalog.invalidate| K
-  C -->|coupon.reserved| K[Kafka] --> O
-  O -->|order.paid / order.closed| K --> C
-  S --> AI[阿里云百炼]
-  S --> R
-  S -. OpenFeign .-> A
-  S -. OpenFeign .-> O
-  S -. OpenFeign .-> C
-  U --> UD[("mysql-user / user_db")]
-  A --> AD[("mysql-campaign / campaign_db")]
-  C --> CD[("mysql-coupon / coupon_db")]
-  O --> OD[("mysql-order / order_db")]
-```
+活动开始前，页面反复读取相同的皮肤和规则。活动服务预热目录，按皮肤 ID 和活动 ID 分别缓存详情。Caffeine 吸收重复访问，Redis 共享跨实例结果，短时缓存空值减少无效 ID 穿透。
 
-Gateway 按请求来源执行令牌桶限流，券服务通过 Spring AOP 拦截 `@ClaimRateLimited`，按用户和活动执行 Redis 滑动窗口。Lua 预扣通过后，MySQL 在同一事务写入预占、条件扣库存并记录待发事件。接口返回字符串预占 ID，订单和券使用同一编号。
+![目录与详情查询、热点异步刷新](docs/architecture/cache.svg)
 
-首页、皮肤和活动详情分别通过 `GET /api/skin-campaigns`、`GET /api/skins/{skinId}`、`GET /api/skin-campaigns/{campaignId}` 查询。Caffeine + Redis 二级缓存统一处理空结果、逻辑过期与异步重建。
+热点数据逻辑过期后，请求先拿到已有结果，取得刷新锁的实例异步回源。规则变更时，活动服务在更新数据库的同一事务记录失效事件，提交后清理关联缓存，并通过 Kafka 通知其他实例。
 
-## 活动与购物车
+[缓存读写](campaign-service/src/main/java/com/gameseckill/campaign/service/cache/SkinCampaignCatalogCache.java) · [失效事件](campaign-service/src/main/java/com/gameseckill/campaign/service/cache/CatalogEvents.java)
 
-|活动|优惠条件|优惠面值|配额|
-|---|---|---:|---:|
-|101 周年庆满减|指定皮肤满 ¥100|¥30|50|
-|102 双皮肤组合|至少两款适用皮肤|¥60|30|
-|103 传说收藏季|指定皮肤满 ¥300|¥100|40|
-|104 新玩家好礼|至少一款适用皮肤|¥20|60|
+## 抢券与发放
 
-每次抢券产生独立预占 ID，同一玩家允许多次抢购。订单支付后发放优惠券。购物车服务端根据真实价格、适用皮肤、金额及数量门槛计算优惠，一笔结算最多使用一张券。结算记录与券核销在券库同一事务完成。
+Redis Lua 原子校验活动时间和剩余库存并预扣。券服务在一个 MySQL 事务内完成条件扣减、保存预占和写入 Outbox。事务提交后，玩家拿到预占 ID，订单服务消费 Kafka 事件创建待支付订单。
 
-## 快速开始
+![预占、异步建单与订单状态流转](docs/architecture/trade.svg)
 
-四个 MySQL 8.4 实例运行在同一台 Docker 主机，各有独立数据卷、业务库和账号。[端口与旧库迁移](docs/paid-coupon-design.md)
+**同一玩家可以多次抢购。** 每次抢购使用独立预占 ID，重复投递按该 ID 去重。支付和超时关单竞争同一笔待支付订单，只有成功更新状态的一方触发后续处理。支付成功后异步发券，超过 15 分钟未支付则关闭订单并释放对应库存。
 
-准备 JDK 17、Maven、Node.js 22、npm、Docker Compose v2.20.2+。从仓库根目录运行。
+[Lua 预扣](coupon-service/src/main/resources/lua/seckill.lua) · [预占事务](coupon-service/src/main/java/com/gameseckill/coupon/service/Reservations.java) · [订单状态](order-service/src/main/java/com/gameseckill/order/Orders.java) · [发券与释放](coupon-service/src/main/java/com/gameseckill/coupon/service/Fulfillment.java)
 
-```sh
-./scripts/start.sh
-docker compose logs -f user
-```
+## 智能客服
 
-访问 [本地商城](http://127.0.0.1:8080)，浏览器自动创建独立游客会话。选择活动 → 我的订单 → 模拟支付 → 我的券包 → 购物车选择适用皮肤 → 计算优惠 → 模拟结算。端口冲突时运行 `WEB_PORT=18080 ./scripts/start.sh`。
+「活动 102 怎么用？」→「最近一笔券订单付了多少钱？」→「刚买的券到账了吗？」
 
-测试库首次启动自动初始化；旧版通过迁移脚本保留活动 ID、订单与剩余库存。示例活动规则调整为新优惠方案。运行 `docker compose stop` 停止服务并保留数据。
+LangChain4j 向 Qwen 提供 9 个只读工具。三轮对话依次调用 `getCampaign`、`listOrders` 和 `getClaim`，最后一轮沿用订单号核对实际发放状态。Redis 按玩家与会话保留最近 20 条消息，最后一次写入后 24 小时过期。
 
-现有旧数据卷需要保留时，可用 `./scripts/preview.sh` 启动独立预览商城（18081 端口），其数据库与原商城隔离。
+![玩家身份与客服查询工具](docs/architecture/support.svg)
 
-### 启用百炼通义千问 Function Calling
+![星环客服查询优惠条件、支付金额与到账情况](docs/screenshots/support.jpg)
 
-1. 在[百炼北京控制台](https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key)创建允许访问 `qwen-plus` 的 API Key。将 `DASHSCOPE_API_KEY=你的密钥` 写入仓库根目录的 `.env`，该文件已被 Git 忽略。密钥只放在服务端。
-2. 按当前运行环境选择下方一条命令，单独重建客服容器。Key 留空时启用本地工具演示。
-3. 模拟支付一张券，在同一浏览器问“活动 102 怎么用？”和“我最近一笔券订单付款了吗？”。千问通过 LangChain4j 选择 `getCampaign`、`listOrders` 等工具，客服服务携带当前玩家会话调用业务接口。Redis 按玩家和会话保存最近 20 条消息，过期时间为 24 小时。
+[本地 Qwen3 4B 配置](deploy/compose.ollama.yaml) · [截图对应的 Qwen Plus 调用记录](docs/storefront-verification.md) · [工具实现](support-service/src/main/java/com/gameseckill/ai/tools/CouponSupportTools.java)
 
-```sh
-# 常规环境
-docker compose up -d --no-deps --force-recreate support
+## 性能对照
 
-# 独立预览环境 · 18081
-WEB_PORT=18081 docker compose -p gskstoretest -f compose.yaml -f deploy/compose.preview.yaml up -d --no-deps --force-recreate support
-```
+JMeter 通过网关发起 **3,200 次抢券请求**。两组共用预占逻辑，同步组等待订单提交，异步组在预占与本地消息提交后响应。每组 4 轮，每轮 16 线程各请求 25 次。
 
-## 仓库目录
+| 单机短时压测 | 同步 HTTP | Outbox + Kafka |
+|---|---:|---:|
+| 请求成功 | 1,600 / 1,600 | 1,600 / 1,600 |
+| HTTP 平均耗时 | 77.91 ms | **69.47 ms** |
+| HTTP P99 | 191 ms | **184 ms** |
+| HTTP 吞吐 | 201.94 QPS | **226.40 QPS** |
+| 从发起到订单提交的平均耗时 | 75.62 ms | 1,574.48 ms |
 
-```text
-GameSecKill/
-├── pom.xml
-├── gateway-service/    GatewayApplication · SessionFilter
-├── common/             Result · UserSessionStore · TradeEvent · Outbox
-├── user-service/       UserController · UserServiceImpl
-├── campaign-service/   SkinCampaignCatalogCache · CatalogEvents
-├── coupon-service/     Reservations · Fulfillment · resources/lua/
-├── order-service/      Orders · Settlement
-├── support-service/    AiConfig · CouponSupportTools · RedisChatMemoryStore
-├── frontend/           React · TypeScript · Vite · Tailwind
-├── compose.yaml
-├── deploy/             nginx.conf · import-claims.sql
-├── scripts/            start.sh
-├── perf/jmeter/        flow.jmx · verify.py · results/
-├── specs/paid-coupon/  spec.md
-└── docs/
-```
+异步组的接口吞吐提升 **12.1%**，建单等待转移到后台。3,200 条预占均能匹配到待支付订单，重复订单 0 笔，八轮结束时 Redis 和 MySQL 剩余库存均为 0。
 
-## 验证
-
-集成测试使用单独数据库、Redis 和 Kafka，环境见 [CI](.github/workflows/build.yml)。配置 `NACOS_SERVER_ADDR` 可运行双实例发现测试。压测短样本及失败记录见 [实测报告](perf/jmeter/README.md)。
+[分轮统计与样本](perf/jmeter/results/claims/) · [限流、缓存与到账验证](perf/jmeter/README.md) · [服务目录与交易时序](docs/architecture.md) · [启动脚本](scripts/start.sh)

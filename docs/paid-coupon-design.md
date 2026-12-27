@@ -1,6 +1,6 @@
 # 付费秒杀券设计
 
-[确认范围与验收](../specs/paid-coupon/spec.md) · [业务接口和时序图](architecture.md) · [测试数据](../perf/jmeter/README.md)
+[业务接口和时序图](architecture.md) · [测试数据](../perf/jmeter/README.md)
 
 ## 数据库部署 / Database deployment
 
